@@ -25,6 +25,8 @@ var SISTEMAS = (function () {
   }
 
   /** busca o estado de todos os sistemas. Nunca rejeita: sem API, lista vazia. */
+  var jaRespondeu = false;   // o servidor já respondeu alguma vez nesta página?
+
   function atualizar() {
     return fetch('api/sistemas', { headers: { 'Accept': 'application/json' } })
       .then(function (r) {
@@ -34,10 +36,15 @@ var SISTEMAS = (function () {
       .then(function (d) {
         lista = Array.isArray(d) ? d : [];
         temApi = true;
+        jaRespondeu = true;
       })
       .catch(function () {
-        lista = [];
-        temApi = false;         // servidor estático puro, ou file://
+        /* Esquecer tudo numa busca que falhou é perigoso: o escritório
+           reiniciando por cinco segundos fazia a página concluir que nenhum
+           agente tinha projeto — e quem perguntasse "já tem?" recebia não.
+           Só zera quem nunca teve servidor atrás (página estática, file://).
+           Quem já teve guarda o que sabia: a próxima busca corrige. */
+        if (!jaRespondeu) { lista = []; temApi = false; }
       })
       .then(function () {
         avisar();
