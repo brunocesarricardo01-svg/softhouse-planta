@@ -1023,3 +1023,30 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .acao.ditado[data-ouvindo="1"] { animation: none; }
 }
+
+/* ------------------------------------------ a verificação do escritório
+   Não é fala do agente nem sua: é o projeto respondendo se aquilo presta. */
+
+.mesao-fita .verificacao,
+.mesao-fita .verificacao-ok,
+.mesao-fita .verificacao-erro {
+  /* flex: none é obrigatório aqui. A fita é uma coluna flex, e a caixa de erro
+     rola (overflow-y: auto) para caber uma saída longa — mas rolar desliga a
+     altura mínima automática do flex, e a caixa desaba para uma tira de 16px
+     com 167px de texto escondido dentro. */
+  flex: none;
+  align-self: center;
+  max-width: 92%;
+  margin: 4px 0;
+  padding: 7px 13px;
+  border-radius: 8px;
+  font: 400 12px var(--mono);
+  white-space: pre-wrap;
+}
+.mesao-fita .verificacao     { background: #F1F3F5; color: var(--tinta-fraca); }
+.mesao-fita .verificacao-ok  { background: #ECFDF5; color: var(--ok); border: 1px solid var(--ok); }
+.mesao-fita .verificacao-erro{
+  background: #FEF2F2; color: var(--caiu); border: 1px solid var(--caiu);
+  align-self: stretch; max-width: 100%; text-align: left;
+  max-height: 260px; overflow-y: auto;
+}

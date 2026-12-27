@@ -390,7 +390,10 @@
       novo('span', 'luz', null, cabP).dataset.estado = 'pasta';
       novo('strong', null, null, cabP).textContent = s.nome;
       if (s.sobre) novo('p', 'faz', null, onde).textContent = s.sobre;
-      linhas(onde, [['Pasta', s.pasta || '—']]);
+      linhas(onde, [['Pasta', s.pasta || '—'],
+                    ['Verifica com', s.verificar
+                      ? s.verificar.comando + ' ' + (s.verificar.args || []).join(' ')
+                      : '— (nada roda depois que ele edita)']]);
       novo('p', 'dica-detalhe', null, onde).textContent =
         'Não há serviço para ligar: isto só diz onde a mesa de comando trabalha.';
       var acoesP = novo('div', 'acoes', null, onde);
@@ -481,6 +484,7 @@
     var porta   = campo(f, 'number', 'Porta',   '4401');
     // muito projeto serve uma landing em / e o sistema noutro caminho
     var abre    = campo(f, 'text',   'Abre em', '/', null, '/app');
+    var verif   = campo(f, 'text',   'Verificar com', '', null, 'npm --prefix frontend run check');
     var sobre   = campo(f, 'text',   'Sobre',   ag.faz);
 
     function trocar() {
@@ -490,6 +494,7 @@
       [comando, args, porta, abre].forEach(function (c) {
         c.closest('label').hidden = t !== 'local';          // só quem é serviço sobe
       });
+      verif.closest('label').hidden = t === 'web';          // verificar precisa de pasta
     }
     tipo.addEventListener('change', trocar);
     trocar();
@@ -506,7 +511,8 @@
       SISTEMAS.cadastrar({
         id: chave, tipo: tipo.value, nome: nome.value, url: url.value,
         pasta: pasta.value, comando: comando.value, args: args.value,
-        porta: porta.value, abre: abre.value, sobre: sobre.value
+        porta: porta.value, abre: abre.value, sobre: sobre.value,
+        verificar: verif.value
       }).then(function (r) {
         salvar.disabled = false;
         if (!r || !r.ok) { avisoSistema(f, (r && r.motivo) || 'não consegui cadastrar'); return; }
