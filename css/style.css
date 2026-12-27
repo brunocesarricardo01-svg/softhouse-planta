@@ -754,6 +754,9 @@ body {
   cursor: pointer;
 }
 .botao-aprovacoes:hover { border-color: var(--tinta-fraca); color: var(--tinta); }
+/* sem servidor atrás, o botão não existe. O atributo hidden sozinho não basta:
+   o display daqui de cima vence o display:none que o navegador lhe daria. */
+.botao-aprovacoes[hidden] { display: none; }
 .botao-aprovacoes em {
   font: 600 11px var(--mono);
   font-style: normal;
