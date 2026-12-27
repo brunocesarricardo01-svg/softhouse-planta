@@ -679,6 +679,9 @@
       o.value = m[0]; o.textContent = m[1];
     });
     // classe C é operacional reversível: já nasce podendo editar
+    /* Começo pela classe; se já houve conversa, o modo dela manda (vem em
+       pintar). Reabrir sempre em "planejar" fazia a pessoa responder "pode
+       seguir" a um agente que continuava sem poder mexer em nada. */
     modo.value = ag.classe === 'C' ? 'editar' : 'planejar';
     var explica = novo('span', 'mesao-explica', null, baixo);
     function dizerModo() {
@@ -698,13 +701,40 @@
     var parar = botao(baixo, 'Parar', 'acao fraca');
     parar.hidden = true;
 
-    mesaAberta = { chave: chave, no: no, vistas: 0, relogio: null, fita: fita };
+    /* O impasse clássico: ele propõe em "planejar", você responde "pode
+       seguir" e ele repete que não pode — porque o modo não mudou. Um clique
+       troca o modo e já escreve a resposta. */
+    var seguir = botao(baixo, 'Seguir em Editar', 'acao fraca');
+    seguir.hidden = true;
+    seguir.title = 'Troca o modo para Editar e responde ao plano';
+    seguir.addEventListener('click', function () {
+      modo.value = 'editar';
+      dizerModo();
+      campo.value = 'Pode seguir com o plano.';
+      seguir.hidden = true;
+      campo.focus();
+    });
+
+    mesaAberta = { chave: chave, no: no, vistas: 0, relogio: null, fita: fita,
+                   modoPosto: false, ultimaDeAgente: false };
 
     function pintar(d) {
       if (!d || !d.ok) return;
-      (d.linhas || []).forEach(function (l) { escreverLinha(fita, l); });
+      (d.linhas || []).forEach(function (l) {
+        escreverLinha(fita, l);
+        if (l.quem === 'agente' && l.tipo === 'texto') mesaAberta.ultimaDeAgente = true;
+        if (l.quem === 'voce') mesaAberta.ultimaDeAgente = false;
+      });
       mesaAberta.vistas = d.total;
       fita.scrollTop = fita.scrollHeight;
+      // o modo em que a conversa parou manda, mas só na primeira pintura
+      if (!mesaAberta.modoPosto) {
+        mesaAberta.modoPosto = true;
+        if (d.modo && MODOS_MESA.some(function (m) { return m[0] === d.modo; })) {
+          modo.value = d.modo;
+          dizerModo();
+        }
+      }
       var pensando = d.estado === 'pensando';
       enviar.disabled = pensando;
       campo.disabled = pensando;
@@ -712,6 +742,9 @@
       limpar.disabled = pensando;
       onde2.textContent = (d.projeto ? d.projeto + ' · ' : '') + (d.pasta || '');
       no.dataset.estado = d.estado;
+      // só faz sentido oferecer a saída quando ele acabou de propor em planejar
+      var ultima = mesaAberta.ultimaDeAgente;
+      seguir.hidden = pensando || modo.value !== 'planejar' || !ultima;
       if (!d.tem) {
         enviar.disabled = true;
         onde2.textContent = 'o Claude Code não está instalado nesta máquina';
