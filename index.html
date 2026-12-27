@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SoftHouse — Planta do escritório</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&amp;family=Inter:wght@400;500;600;700&amp;display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<header class="topo">
+  <div>
+    <div class="marca">
+      <div class="sigla" aria-hidden="true"><span></span></div>
+      <h1>SoftHouse</h1>
+    </div>
+    <p>Uma sala fechada para cada setor, átrio com jardim interno no centro e corredor em anel ligando o andar.</p>
+  </div>
+
+  <div class="meta">
+    <button type="button" id="aprovacoes" class="botao-aprovacoes" hidden>
+      Aprovações <em id="aprovacoes-conta">0</em>
+    </button>
+    <div class="rotulo">Andar 01</div>
+    <strong id="resumo">—</strong>
+  </div>
+</header>
+
+<div class="corpo">
+  <section class="cenario" id="cenario">
+    <main class="palco" id="palco">
+      <div class="cena-caixa" id="cena-caixa">
+        <div class="cena-wrap">
+          <div class="cena" id="cena"></div>
+        </div>
+      </div>
+    </main>
+
+    <div class="controles">
+      <button type="button" id="mais" aria-label="Aproximar">+</button>
+      <button type="button" id="menos" aria-label="Afastar">−</button>
+      <button type="button" id="ajustar" aria-label="Enquadrar o andar inteiro">⛶</button>
+    </div>
+    <output id="zoom-valor" class="sr-only" aria-live="polite">Zoom 100%</output>
+
+    <p class="dica">Clique num agente ou numa sala para abrir a ficha. Arraste para andar pelo andar.</p>
+  </section>
+
+  <aside class="painel">
+    <nav id="lista" aria-label="Salas do escritório"></nav>
+    <div id="detalhe"></div>
+  </aside>
+</div>
+
+<footer class="notas">
+  <section>
+    <div class="rotulo">Circulação</div>
+    <p>Cada sala é uma caixa fechada com porta própria; o corredor em anel contorna o átrio e liga as 14 salas sem cruzar área de trabalho.</p>
+  </section>
+  <section>
+    <div class="rotulo">Átrio</div>
+    <p>Jardim interno e lounge circular no centro, com dois pods de reunião angulados e um deck baixo de descanso.</p>
+  </section>
+  <section>
+    <div class="rotulo">Materiais</div>
+    <p>Paredes em grafite com topo aparente, divisórias de vidro nas faces internas, piso creme nas salas e cinza na circulação.</p>
+  </section>
+</footer>
+
+<script src="js/planta.js"></script>
+<script src="js/sistemas.js"></script>
+    <script src="js/mesa.js"></script>
+    <script src="js/aprovacoes.js"></script>
+<script src="js/escritorio.js"></script>
+</body>
+</html>
