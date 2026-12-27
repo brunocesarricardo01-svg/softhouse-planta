@@ -696,6 +696,11 @@
     novo('span', null, null, dificilRot).textContent = 'tarefa difícil';
     dificilRot.title = 'Usa o modelo de raciocínio mais forte, que é mais lento e mais caro';
 
+    /* O ditado escreve no campo; quem manda é você, depois de ler. */
+    var ditar = botao(baixo, 'Ditar', 'acao ditado');
+    ditar.hidden = !VOZ.disponivel();
+    ditar.title = 'Fala e escreve no campo. Você revisa antes de enviar.';
+
     var enviar = botao(baixo, 'Enviar', 'acao principal');
     enviar.type = 'submit';
     var parar = botao(baixo, 'Parar', 'acao fraca');
@@ -715,8 +720,12 @@
       campo.focus();
     });
 
+    var voz = VOZ.ligar(ditar, campo, function (texto, erro) {
+      if (erro) escreverLinha(fita, { quem: 'sistema', tipo: 'erro', texto: erro });
+    });
+
     mesaAberta = { chave: chave, no: no, vistas: 0, relogio: null, fita: fita,
-                   modoPosto: false, ultimaDeAgente: false };
+                   modoPosto: false, ultimaDeAgente: false, voz: voz };
 
     function pintar(d) {
       if (!d || !d.ok) return;
@@ -826,6 +835,7 @@
 
   function fecharMesa() {
     if (!mesaAberta) return;
+    if (mesaAberta.voz) mesaAberta.voz.parar();   // o microfone não sobrevive ao painel
     clearTimeout(mesaAberta.relogio);
     mesaAberta.no.remove();
     mesaAberta = null;
@@ -918,10 +928,16 @@
     dificil.type = 'checkbox';
     novo('span', null, null, dificilRot).textContent = 'tarefa difícil';
 
+    var ditar = botao(baixo, 'Ditar', 'acao ditado');
+    ditar.hidden = !VOZ.disponivel();
+    ditar.title = 'Fala e escreve no campo. Você revisa antes de enviar.';
+
     var enviar = botao(baixo, 'Enviar para ' + chaves.length, 'acao principal');
     enviar.type = 'submit';
 
-    recadoAberto = { sala: sala, no: no, chaves: chaves, estados: {}, relogio: null };
+    var voz = VOZ.ligar(ditar, campo, null);
+    recadoAberto = { sala: sala, no: no, chaves: chaves, estados: {},
+                     relogio: null, voz: voz };
     chaves.forEach(function (k) { recadoAberto.estados[k] = 'parado'; });
 
     function pintar() {
@@ -1006,6 +1022,7 @@
 
   function fecharRecado() {
     if (!recadoAberto) return;
+    if (recadoAberto.voz) recadoAberto.voz.parar();
     clearTimeout(recadoAberto.relogio);
     recadoAberto.no.remove();
     recadoAberto = null;
