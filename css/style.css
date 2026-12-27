@@ -843,6 +843,7 @@ body {
 .entrega-cab strong { font: 600 13px var(--fonte); color: var(--tinta); }
 .apr-sala { font: 400 11.5px var(--fonte); color: var(--tinta-fraca); }
 .apr-chip {
+  white-space: nowrap;      /* "classe B" é uma coisa só: não quebra em duas linhas */
   padding: 2px 8px;
   border-radius: 999px;
   background: #EDEFF1;
@@ -948,3 +949,49 @@ body {
 .licoes .ajuste .rotulo { color: var(--subindo); }
 .licoes .descarte .rotulo { color: var(--caiu); }
 .licoes .aprovada .rotulo { color: var(--ok); }
+
+/* ------------------------------------------- o recado para a sala
+   Uma linha por agente: quem é, em que projeto trabalha e em que pé está. */
+
+.recado-lista {
+  flex: 1;
+  overflow-y: auto;
+  padding: 14px 16px;
+  background: #F7F8F9;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.recado-linha {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 13px;
+  background: #FFFFFF;
+  border: 1px solid var(--borda);
+  border-radius: 10px;
+}
+.recado-linha strong { font: 600 13px var(--fonte); color: var(--tinta); }
+.recado-linha .recado-projeto {
+  font: 400 11.5px var(--mono);
+  color: var(--tinta-fraca);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.recado-linha .recado-estado {
+  margin-left: auto;
+  font: 400 12px var(--fonte);
+  color: var(--tinta-fraca);
+  white-space: nowrap;
+}
+.recado-linha[data-estado="pensando"] { border-color: var(--subindo); }
+.recado-linha[data-estado="pensando"] .recado-estado { color: var(--subindo); }
+.recado-linha[data-estado="pronto"] { border-color: var(--ok); }
+.recado-linha[data-estado="pronto"] .recado-estado { color: var(--ok); }
+.recado-linha[data-estado="erro"] { border-color: var(--caiu); }
+.recado-linha[data-estado="erro"] .recado-estado { color: var(--caiu); }
+.recado-linha button { flex: none; }
+
+/* a pasta de trabalho não é um serviço: luz neutra, sem promessa de estar no ar */
+.luz[data-estado="pasta"] { background: var(--tinta-fraca); box-shadow: none; }

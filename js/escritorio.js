@@ -355,7 +355,8 @@
     'subindo':   'subindo…',
     'caiu':      'caiu',
     'desligado': 'desligado',
-    'web':       'na web'
+    'web':       'na web',
+    'pasta':     'pasta de trabalho'
   };
 
   function blocoSistema(onde, chave) {
@@ -364,16 +365,44 @@
         'Para ligar e abrir o sistema deste agente, suba o escritório com node server.js.';
       return;
     }
-    novo('h4', 'grupo', null, onde).textContent = 'Sistema';
     var s = SISTEMAS.porId(chave);
 
+    /* Três situações, e só a terceira tem o que ligar: agente sem nada, agente
+       com uma pasta de trabalho (onde a mesa dele roda) e agente dono de um
+       sistema. Sem pasta apontada, a mesa roda na pasta do próprio escritório —
+       o que serve para falar do escritório, e não do projeto do cliente. */
     if (!s) {
+      novo('h4', 'grupo', null, onde).textContent = 'Projeto';
       novo('p', 'dica-detalhe', null, onde).textContent =
-        'Este agente ainda não opera nenhum sistema.';
-      botao(onde, 'Ligar a um sistema', 'acao principal')
-        .addEventListener('click', function () { formularioSistema(onde, chave); });
+        'Sem projeto apontado, a mesa deste agente roda na pasta do próprio ' +
+        'escritório — ele não enxerga o que você quer tratar.';
+      var semNada = novo('div', 'acoes', null, onde);
+      botao(semNada, 'Apontar uma pasta', 'acao principal')
+        .addEventListener('click', function () { formularioSistema(onde, chave, 'pasta'); });
+      botao(semNada, 'Ligar a um sistema')
+        .addEventListener('click', function () { formularioSistema(onde, chave, 'local'); });
       return;
     }
+
+    if (s.tipo === 'pasta') {
+      novo('h4', 'grupo', null, onde).textContent = 'Projeto';
+      var cabP = novo('div', 'estado-linha', null, onde);
+      novo('span', 'luz', null, cabP).dataset.estado = 'pasta';
+      novo('strong', null, null, cabP).textContent = s.nome;
+      if (s.sobre) novo('p', 'faz', null, onde).textContent = s.sobre;
+      linhas(onde, [['Pasta', s.pasta || '—']]);
+      novo('p', 'dica-detalhe', null, onde).textContent =
+        'Não há serviço para ligar: isto só diz onde a mesa de comando trabalha.';
+      var acoesP = novo('div', 'acoes', null, onde);
+      botao(acoesP, 'Trocar')
+        .addEventListener('click', function () { formularioSistema(onde, chave, 'pasta'); });
+      botao(acoesP, 'Tirar', 'acao fraca').addEventListener('click', function () {
+        SISTEMAS.tirar(chave).then(SISTEMAS.atualizar);
+      });
+      return;
+    }
+
+    novo('h4', 'grupo', null, onde).textContent = 'Sistema';
 
     var cab = novo('div', 'estado-linha', null, onde);
     var luz = novo('span', 'luz', null, cab);
@@ -437,13 +466,13 @@
   }
 
   /** o formulário de cadastro: vira uma entrada em data/sistemas.json */
-  function formularioSistema(onde, chave) {
+  function formularioSistema(onde, chave, tipoInicial) {
     var ag = AGENTES[chave];
     var antigo = onde.querySelector('.form-sistema');
     if (antigo) antigo.remove();
 
     var f = novo('form', 'form-sistema', null, onde);
-    var tipo = campo(f, 'select', 'Tipo', 'local', ['local', 'web']);
+    var tipo = campo(f, 'select', 'Tipo', tipoInicial || 'local', ['local', 'pasta', 'web']);
     var nome = campo(f, 'text', 'Nome', ag.nome);
     var url  = campo(f, 'url', 'Endereço', '', null, 'https://…');
     var pasta   = campo(f, 'text',   'Pasta',   '', null, 'C:/projetos/meu-sistema');
@@ -455,9 +484,12 @@
     var sobre   = campo(f, 'text',   'Sobre',   ag.faz);
 
     function trocar() {
-      var web = tipo.value === 'web';
-      [url].forEach(function (c) { c.closest('label').hidden = !web; });
-      [pasta, comando, args, porta, abre].forEach(function (c) { c.closest('label').hidden = web; });
+      var t = tipo.value;
+      url.closest('label').hidden = t !== 'web';
+      pasta.closest('label').hidden = t === 'web';          // pasta serve a 'local' e a 'pasta'
+      [comando, args, porta, abre].forEach(function (c) {
+        c.closest('label').hidden = t !== 'local';          // só quem é serviço sobe
+      });
     }
     tipo.addEventListener('change', trocar);
     trocar();
@@ -495,7 +527,9 @@
       opcoes.forEach(function (o) {
         var op = novo('option', null, null, c);
         op.value = o;
-        op.textContent = o === 'local' ? 'local (o escritório sobe)' : 'web (só abre o endereço)';
+        op.textContent = { 'local': 'local (o escritório sobe)',
+                           'pasta': 'pasta (só o projeto, sem subir nada)',
+                           'web':   'web (só abre o endereço)' }[o] || o;
       });
     } else {
       c = novo('input', null, null, l);
@@ -593,6 +627,14 @@
 
   function blocoMesa(onde, chave, cor) {
     if (!SISTEMAS.temApi()) return;
+    /* A cadeira de um humano não recebe comando: dar comando a si mesmo seria
+       conversar com um clone. Quem decide é ele; quem executa é a equipe. */
+    if ((AGENTES[chave] || {}).classe === 'humano') {
+      novo('p', 'dica-detalhe', null, onde).textContent =
+        'Esta cadeira é sua. Para passar o que precisa ser feito, clique na sala ' +
+        'e fale com todos de uma vez, ou numa estação para falar com um.';
+      return;
+    }
     var acoes = novo('div', 'acoes', null, onde);
     botao(acoes, 'Dar comando', 'acao principal')
       .addEventListener('click', function () { abrirMesa(chave, cor); });
@@ -604,6 +646,7 @@
     var voltarPara = document.activeElement;
     fecharSistema();
     fecharMesa();
+    fecharRecado();
     focoAnterior = voltarPara;
 
     var no = novo('div', 'mesao', null, cenario);
@@ -763,6 +806,185 @@
   }
 
 
+
+  /* ------------------------------------------- falar com a sala inteira
+
+     Mesa por mesa cansa quando o ajuste envolve três ou quatro pessoas. O
+     recado é um comando só, que vai para cada agente da sala — cada um na
+     sua mesa, na sua pasta e com as suas lições. As entregas caem na fila de
+     aprovações como qualquer outra, com a sala no cartão. */
+
+  var recadoAberto = null;        // { sala, no, chaves, estados, relogio }
+
+  /** quem, naquela sala, recebe comando — a cadeira do humano não recebe */
+  function agentesDaSala(s) {
+    return (s.estacoes || [])
+      .map(function (e) { return e[2]; })
+      .filter(function (k) { return k && AGENTES[k] && AGENTES[k].classe !== 'humano'; });
+  }
+
+  /** onde a mesa daquele agente trabalha, em palavras */
+  function projetoDe(chave) {
+    var s = SISTEMAS.porId(chave);
+    if (s && s.pasta) return s.nome;
+    return 'pasta do escritório';
+  }
+
+  function blocoRecado(onde, sala) {
+    if (!SISTEMAS.temApi()) return;
+    var chaves = agentesDaSala(sala);
+    if (!chaves.length) return;
+    var acoes = novo('div', 'acoes', null, onde);
+    botao(acoes, 'Falar com a sala', 'acao principal')
+      .addEventListener('click', function () { abrirRecado(sala); });
+    novo('p', 'dica-detalhe', null, onde).textContent =
+      'O mesmo recado vai para ' + chaves.length +
+      (chaves.length === 1 ? ' agente' : ' agentes') + ', cada um na sua mesa.';
+  }
+
+  function abrirRecado(sala) {
+    fecharSistema(); fecharMesa(); fecharAprovacoes(); fecharRecado();
+    focoAnterior = document.activeElement;
+
+    var chaves = agentesDaSala(sala);
+    var no = novo('div', 'mesao recado', null, cenario);
+    no.setAttribute('role', 'dialog');
+    no.setAttribute('aria-modal', 'true');
+    no.setAttribute('aria-label', 'Recado para ' + sala.nome);
+
+    var topo = novo('div', 'mesao-topo', null, no);
+    novo('div', 'ponto', { background: sala.cor || '#2E6E64' }, topo);
+    novo('strong', null, null, topo).textContent = sala.nome;
+    var conta = novo('span', 'endereco', null, topo);
+    conta.textContent = chaves.length + (chaves.length === 1 ? ' agente' : ' agentes');
+    var acoesTopo = novo('div', 'monitorao-acoes', null, topo);
+    botao(acoesTopo, 'Fechar', 'acao').addEventListener('click', fecharRecado);
+
+    var lista = novo('div', 'recado-lista', null, no);
+    var pe = novo('form', 'mesao-pe', null, no);
+    var campo = novo('textarea', 'mesao-campo', null, pe);
+    campo.rows = 3;
+    campo.placeholder = 'O que a ' + sala.nome + ' precisa fazer?';
+
+    var baixo = novo('div', 'mesao-opcoes', null, pe);
+    var modo = novo('select', 'mesao-modo', null, baixo);
+    MODOS_MESA.forEach(function (m) {
+      var o = novo('option', null, null, modo);
+      o.value = m[0]; o.textContent = m[1];
+    });
+    modo.value = 'planejar';          // um recado para a sala começa sempre por propor
+    var explica = novo('span', 'mesao-explica', null, baixo);
+    function dizerModo() {
+      MODOS_MESA.forEach(function (m) { if (m[0] === modo.value) explica.textContent = m[2]; });
+    }
+    modo.addEventListener('change', dizerModo);
+    dizerModo();
+
+    var dificilRot = novo('label', 'mesao-dificil', null, baixo);
+    var dificil = novo('input', null, null, dificilRot);
+    dificil.type = 'checkbox';
+    novo('span', null, null, dificilRot).textContent = 'tarefa difícil';
+
+    var enviar = botao(baixo, 'Enviar para ' + chaves.length, 'acao principal');
+    enviar.type = 'submit';
+
+    recadoAberto = { sala: sala, no: no, chaves: chaves, estados: {}, relogio: null };
+    chaves.forEach(function (k) { recadoAberto.estados[k] = 'parado'; });
+
+    function pintar() {
+      if (!recadoAberto) return;
+      lista.innerHTML = '';
+      chaves.forEach(function (k) {
+        var ag = AGENTES[k], e = recadoAberto.estados[k];
+        var li = novo('div', 'recado-linha', null, lista);
+        li.dataset.estado = e === 'pensando' ? 'pensando' : (/^erro/.test(e) ? 'erro' : e);
+        novo('span', 'luz', null, li).dataset.estado = e === 'pensando' ? 'subindo' : 'desligado';
+        novo('strong', null, null, li).textContent = ag.nome;
+        novo('span', 'apr-chip', null, li).textContent = 'classe ' + ag.classe;
+        novo('span', 'recado-projeto', null, li).textContent = projetoDe(k);
+        novo('span', 'recado-estado', null, li).textContent =
+          e === 'pensando' ? 'trabalhando…'
+          : e === 'pronto' ? 'entregou'
+          : /^erro/.test(e) ? e
+          : 'esperando o recado';
+        botao(li, 'Abrir a mesa', 'acao fraca').addEventListener('click', function () {
+          var cor = sala.cor;
+          fecharRecado();
+          abrirMesa(k, cor);
+        });
+      });
+    }
+
+    function olhar() {
+      if (!recadoAberto) return;
+      var pendentes = chaves.filter(function (k) { return recadoAberto.estados[k] === 'pensando'; });
+      if (!pendentes.length) {
+        enviar.disabled = false; campo.disabled = false;
+        enviar.textContent = 'Enviar para ' + chaves.length;
+        conferirFila();
+        return;
+      }
+      Promise.all(pendentes.map(function (k) {
+        // desde bem alto: só queremos o estado, não a conversa inteira
+        return MESA.estado(k, 1e9).then(function (d) {
+          if (!recadoAberto) return;
+          if (d && d.ok && d.estado !== 'pensando') recadoAberto.estados[k] = 'pronto';
+        });
+      })).then(function () {
+        if (!recadoAberto) return;
+        pintar();
+        recadoAberto.relogio = setTimeout(olhar, 2000);
+      });
+    }
+
+    pe.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var texto = campo.value.trim();
+      if (!texto) return;
+      enviar.disabled = true;
+      campo.disabled = true;
+      enviar.textContent = 'Mandando…';
+      chaves.forEach(function (k) {
+        var ag = AGENTES[k];
+        recadoAberto.estados[k] = 'pensando';
+        MESA.comandar(k, {
+          texto: texto, modo: modo.value, dificil: dificil.checked,
+          agente: { nome: ag.nome, faz: ag.faz, nivel: ag.nivel,
+                    classe: ag.classe, skills: ag.skills, sala: sala.nome }
+        }).then(function (r) {
+          if (!recadoAberto) return;
+          if (!r || !r.ok) recadoAberto.estados[k] = 'erro: ' + ((r && r.motivo) || 'não consegui mandar');
+          pintar();
+        });
+      });
+      pintar();
+      clearTimeout(recadoAberto.relogio);
+      recadoAberto.relogio = setTimeout(olhar, 1200);
+    });
+
+    campo.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); pe.requestSubmit(); }
+    });
+
+    pintar();
+    campo.focus();
+    document.addEventListener('keydown', aoTeclarNoRecado);
+  }
+
+  function fecharRecado() {
+    if (!recadoAberto) return;
+    clearTimeout(recadoAberto.relogio);
+    recadoAberto.no.remove();
+    recadoAberto = null;
+    document.removeEventListener('keydown', aoTeclarNoRecado);
+    if (focoAnterior && focoAnterior.focus) focoAnterior.focus();
+    focoAnterior = null;
+  }
+
+  function aoTeclarNoRecado(ev) {
+    if (ev.key === 'Escape') { ev.stopPropagation(); fecharRecado(); }
+  }
+
   /* ------------------------------------------------- a fila de aprovações
 
      Toda entrega de agente passa pela fila. A classe de autonomia dele
@@ -794,7 +1016,7 @@
   }
 
   function abrirAprovacoes() {
-    fecharSistema(); fecharMesa(); fecharAprovacoes();
+    fecharSistema(); fecharMesa(); fecharRecado(); fecharAprovacoes();
     focoAnterior = document.activeElement;
 
     var no = novo('div', 'mesao fila', null, cenario);
@@ -1099,6 +1321,7 @@
       ['Tamanho', Math.round(s.w / PLANTA.malha) + ' × ' + Math.round(s.h / PLANTA.malha) + ' ladrilhos']
     ]);
     listarAgentes(detalhe, (s.estacoes || []).map(function (x) { return x[2]; }), 'Quem senta aqui', s.cor, s.nome);
+    blocoRecado(detalhe, s);
   }
 
   /** Lista de agentes clicáveis; cada um abre a própria ficha. */
