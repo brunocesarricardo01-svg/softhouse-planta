@@ -175,7 +175,8 @@
   function chao(s) {
     if (s.jardim) plano('jardim', s.jardim[0], s.jardim[1], s.jardim[2], s.jardim[3]);
     var r = s.circulo || [s.x, s.y, s.w, s.h];
-    var b = novo('button', 'sala' + (s.circulo ? ' redonda' : ''), {
+    var b = novo('button', 'sala' + (s.circulo ? ' redonda' : '') +
+                            (s.piso ? ' ' + s.piso : ''), {
       left: medida(r[0]), top: medida(r[1]), width: medida(r[2]), height: medida(r[3]),
       '--cor': s.cor
     }, cena);
@@ -195,8 +196,37 @@
       });
     }
     (s.cabines || []).forEach(function (c) { plano('cabine', c[0], c[1], c[2], c[3]); });
+
+    /* Peças de jardim. Antes o átrio era feito de `mesa` com cor trocada —
+       um canteiro desenhado como mesa é uma mentira que o próximo a mexer
+       aqui paga. */
+    (s.caminhos || []).forEach(function (c) {
+      plano('caminho', c[0], c[1], c[2], c[3], { borderRadius: c[4] || null });
+    });
+    (s.canteiros || []).forEach(function (c) {
+      plano('canteiro', c[0], c[1], c[2], c[3], { borderRadius: c[4] || null });
+    });
+    (s.fontes || []).forEach(function (f) {
+      plano('fonte', f[0], f[1], f[2], f[2]);
+      var m = Math.round(f[2] * 0.26);
+      plano('fonte-agua', f[0] + m, f[1] + m, f[2] - m * 2, f[2] - m * 2);
+    });
+    (s.bancos || []).forEach(function (b) {
+      plano('banco', b[0], b[1], b[2], b[3], {
+        transform: b[4] ? 'rotate(' + b[4] + 'deg)' : null
+      });
+    });
     (s.bancadas || []).forEach(bancada);
     (s.mesas || []).forEach(function (m) { mesa(m); });
+  }
+
+  /** Uma cadeira de escritório ancorada em (x, y) do plano. */
+  function cadeira(x, y, pai) {
+    var c = novo('div', 'cadeira', null, fixar(x, y, null, pai));
+    ['encosto', 'assento', 'coluna', 'base'].forEach(function (k) {
+      novo('i', k, null, c);
+    });
+    return c;
   }
 
   function gente(s) {
@@ -212,10 +242,10 @@
         if (!arrastou) mostrarEstacao(s, i, e);
       });
       if (ag) pessoa(e[0], e[1] + FRENTE, e[0] + e[1], e[0] * 7 + e[1]);
-      else novo('div', 'cadeira', null, fixar(e[0], e[1] + FRENTE));
+      else cadeira(e[0], e[1] + FRENTE);
     });
     (s.pessoas || []).forEach(function (p) { pessoa(p[0], p[1], p[2], p[3]); });
-    (s.cadeiras || []).forEach(function (c) { novo('div', 'cadeira', null, fixar(c[0], c[1])); });
+    (s.cadeiras || []).forEach(function (c) { cadeira(c[0], c[1]); });
     (s.estantes || []).forEach(function (e) {
       var armario = novo('div', 'estante', null, fixar(e[0], e[1]));
       ['#C2994F', '#7F9BBC', '#A8826F', '#7E9B82'].forEach(function (c) {
@@ -257,13 +287,6 @@
   }
 
   // --------------------------------------------------------------- pods, deck
-
-  function desenharPod(p) {
-    plano('pod', p.x, p.y, p.w, p.h, { transform: 'rotate(' + p.gira + 'deg)' });
-    mesa([p.mesa[0], p.mesa[1], p.mesa[2], p.mesa[3], { r: '50%' }]);
-    (p.pessoas || []).forEach(function (q) { pessoa(q[0], q[1], q[2], q[3]); });
-    (p.cadeiras || []).forEach(function (c) { novo('div', 'cadeira', null, fixar(c[0], c[1])); });
-  }
 
   function desenharDeck() {
     var z = DECK.altura;
@@ -1542,9 +1565,6 @@
   var fila = [];
   SALAS.forEach(function (s) {
     fila.push({ k: s.x + s.y, f: function () { desenharSala(s); } });
-  });
-  PODS.forEach(function (p) {
-    fila.push({ k: p.x + p.y, f: function () { desenharPod(p); } });
   });
   fila.push({ k: DECK.base[0] + DECK.base[1], f: desenharDeck });
   CORREDOR.pessoas.forEach(function (p) {

@@ -21,9 +21,26 @@
  *   planta   [x, y]                   + 'g' para árvore grande
  */
 
+/* ------------------------------------------------------------------ a grade
+
+   O prédio é um retângulo só. As salas são caixas de tamanho igual encaixadas
+   numa grade de 4 colunas por 4 fileiras, e o que sobra entre elas é corredor
+   — contínuo, sem ilha solta. É o formato dos outros escritórios da casa.
+
+   Antes eram 14 ilhas flutuando em volta de um átrio em anel. Bonito de longe,
+   mas cada sala tinha uma medida própria e mexer numa empurrava as vizinhas.
+   Aqui, trocar duas salas de lugar é trocar `col` e `lin` — nada mais. */
+const GRADE = { margem: 36, w: 250, h: 210, vao: 36 };
+
+/** O x da coluna `c` e o y da fileira `l`, contados do canto do prédio. */
+function colX(c) { return GRADE.margem + c * (GRADE.w + GRADE.vao); }
+function linY(l) { return GRADE.margem + l * (GRADE.h + GRADE.vao); }
+/** A largura de uma sala que ocupa `n` colunas, engolindo o vão entre elas. */
+function vagas(n) { return GRADE.w * n + GRADE.vao * (n - 1); }
+
 const PLANTA = {
-  w: 1140,
-  h: 1060,
+  w: colX(3) + GRADE.w + GRADE.margem,
+  h: linY(3) + GRADE.h + GRADE.margem,
   piso: '#EAE5D6',   // circulação em marfim quente; o das salas está no CSS
   malha: 40,         // ladrilho dos corredores
   parede: 22,        // baixa, como as do GFI: a vista passa por cima do andar        // altura das paredes de sala
@@ -157,231 +174,235 @@ const BANCO = ['sdr', 'designer', 'gerente-projetos', 'tech-lead', 'eng-dados', 
  * `porta` diz em que parede fica a entrada ('norte' | 'sul' | 'leste' | 'oeste')
  * e `tapete` é [x, y, w, h] com `tapeteCor`.
  */
+/* ----------------------------------------------------------------- as salas
+
+   Cada sala declara onde fica (col, lin) e quem senta nela. A mobília de setor
+   sai de `fileirasDeTrabalho`: duas bancadas de três lugares, como as fileiras
+   do GFI. As salas especiais — recepção, reunião, squads, lounge e o jardim —
+   trazem a própria mobília, porque nenhuma delas é um escritório de baias. */
+
+/** Duas fileiras de três lugares numa sala de setor, em coordenadas do plano.
+    `assentos` tem sempre seis posições; 0 é estação vaga, que vira cadeira. */
+function fileirasDeTrabalho(x, y, assentos) {
+  var bancadas = [], estacoes = [];
+  for (var f = 0; f < 2; f++) {
+    var by = y + 62 + f * 66;
+    bancadas.push([x + 30, by, 190, 30]);
+    for (var i = 0; i < 3; i++) {
+      estacoes.push([x + 62 + i * 63, by + 10, assentos[f * 3 + i] || 0]);
+    }
+  }
+  return { bancadas: bancadas, estacoes: estacoes };
+}
+
+/** Uma sala de setor pronta: fileiras, tapete, estantes na parede do fundo e
+    duas plantas nos cantos da frente. */
+function setor(def) {
+  var x = colX(def.col), y = linY(def.lin);
+  var m = fileirasDeTrabalho(x, y, def.assentos);
+  return {
+    id: def.id, nome: def.nome, grupo: 'setor', cor: def.cor,
+    x: x, y: y, w: GRADE.w, h: GRADE.h,
+    porta: def.porta, placaAltura: def.placaAltura || 64,
+    tapete: [x + 22, y + 52, 206, 112], tapeteCor: def.tapeteCor,
+    bancadas: m.bancadas,
+    estacoes: m.estacoes,
+    estantes: [[x + 44, y + 32], [x + 206, y + 32]],
+    plantas: [[x + 26, y + 186], [x + 224, y + 186]]
+  };
+}
+
+var _rec = colX(0), _recY = linY(0);
+var _dir = colX(1), _dirY = linY(0);
+var _reu = colX(2), _reuY = linY(0);
+var _jar = colX(1), _jarY = linY(1);
+var _sqd = colX(2), _sqdY = linY(3);
+var _lng = colX(3), _lngY = linY(3);
+
 const SALAS = [
+  /* ---- fileira 0: a frente do andar ---- */
   {
     id: 'recepcao', nome: 'Recepção', grupo: 'comum', cor: '#2F7A6B',
-    x: 0, y: 0, w: 250, h: 230, porta: 'sul',
-    tapete: [36, 44, 118, 86], tapeteCor: '#DDE4DC',
+    x: _rec, y: _recY, w: GRADE.w, h: GRADE.h, porta: 'leste',
+    tapete: [_rec + 28, _recY + 30, 194, 96], tapeteCor: '#DDE4DC',
     mesas: [
-      [58, 148, 160, 38, { r: '6px 6px 22px 22px' }],   // balcão
-      [36, 54, 34, 92, { r: 10, cor: '#CFC9BE' }],      // sofá de espera
-      [88, 76, 34, 34, { r: '50%' }]                    // mesa de canto
+      [_rec + 46, _recY + 122, 158, 34, { r: '6px 6px 22px 22px' }],   // balcão
+      [_rec + 30, _recY + 40, 32, 84, { r: 10, cor: '#CFC9BE' }],      // sofá de espera
+      [_rec + 76, _recY + 58, 32, 32, { r: '50%' }]                    // mesa de canto
     ],
-    estacoes: [[138, 156, 'recepcao']],
-    pessoas: [[58, 110, 0, 1], [198, 92, 2, 2]],
-    plantas: [[226, 40], [40, 206], [226, 200]]
+    estacoes: [[_rec + 125, _recY + 130, 'recepcao']],
+    pessoas: [[_rec + 52, _recY + 98, 0, 1], [_rec + 198, _recY + 72, 2, 2]],
+    plantas: [[_rec + 222, _recY + 32], [_rec + 26, _recY + 186], [_rec + 222, _recY + 186]]
   },
   {
     id: 'diretoria', nome: 'Diretoria', grupo: 'setor', cor: '#B08A4A',
-    x: 266, y: 0, w: 214, h: 230, porta: 'sul',
-    tapete: [300, 120, 150, 84], tapeteCor: '#E3DAC4',
+    x: _dir, y: _dirY, w: GRADE.w, h: GRADE.h, porta: 'sul',
+    tapete: [_dir + 32, _dirY + 86, 186, 84], tapeteCor: '#E3DAC4',
     mesas: [
-      [310, 136, 148, 40],
-      [396, 48, 54, 54, { r: '50%' }]                   // mesa redonda
+      [_dir + 40, _dirY + 102, 170, 36],
+      [_dir + 96, _dirY + 32, 50, 50, { r: '50%' }]                    // mesa redonda
     ],
-    estacoes: [[346, 146, 'bruno'], [418, 146, 'estrategista']],
-    cadeiras: [[384, 42]],
-    estantes: [[290, 32]],
-    plantas: [[462, 40], [288, 206]]
+    estacoes: [[_dir + 80, _dirY + 110, 'bruno'], [_dir + 170, _dirY + 110, 'estrategista']],
+    cadeiras: [[_dir + 84, _dirY + 28]],
+    estantes: [[_dir + 210, _dirY + 34]],
+    plantas: [[_dir + 26, _dirY + 186], [_dir + 224, _dirY + 186]]
   },
   {
     id: 'reuniao', nome: 'Sala de reunião geral', grupo: 'comum', cor: '#3E6E78',
-    x: 496, y: 0, w: 284, h: 230, porta: 'sul', placaAltura: 72, telaParede: true,
-    tapete: [530, 70, 218, 110], tapeteCor: '#D6DFD9',
-    mesas: [[548, 92, 180, 58, { r: 28 }]],
-    pessoas: [[580, 82, 0, 3], [640, 82, 1, 4], [700, 160, 3, 0], [640, 160, 2, 5]],
-    cadeiras: [[700, 82], [580, 160], [538, 120], [738, 120]],
-    plantas: [[756, 44], [516, 204]]
+    x: _reu, y: _reuY, w: GRADE.w, h: GRADE.h, porta: 'sul',
+    placaAltura: 72, telaParede: true,
+    tapete: [_reu + 30, _reuY + 50, 190, 112], tapeteCor: '#D6DFD9',
+    mesas: [[_reu + 52, _reuY + 74, 146, 56, { r: 28 }]],
+    pessoas: [
+      [_reu + 78, _reuY + 64, 0, 3], [_reu + 126, _reuY + 64, 1, 4],
+      [_reu + 174, _reuY + 140, 3, 0], [_reu + 126, _reuY + 140, 2, 5]
+    ],
+    cadeiras: [
+      [_reu + 174, _reuY + 64], [_reu + 78, _reuY + 140],
+      [_reu + 36, _reuY + 100], [_reu + 208, _reuY + 100]
+    ],
+    plantas: [[_reu + 224, _reuY + 32], [_reu + 26, _reuY + 186]]
   },
+  setor({
+    id: 'comercial', nome: 'Comercial e Marketing', cor: '#C98B3F',
+    col: 3, lin: 0, porta: 'oeste', tapeteCor: '#E0D6C2',
+    assentos: ['qualificador', 'propostas', 'marketing', 0, 0, 0]
+  }),
+
+  /* ---- fileira 1: as duas pontas, com o jardim no meio ---- */
+  setor({
+    id: 'engenharia', nome: 'Engenharia', cor: '#2F6B5E',
+    col: 0, lin: 1, porta: 'leste', tapeteCor: '#CFDAD4',
+    assentos: ['dev-apps', 'dev-sistemas', 'integracoes', 'devops', 0, 0]
+  }),
+  {
+    /* O jardim ocupa duas vagas no centro do andar. É pátio aberto: sem
+       paredes, com grama no chão, caminho de pedra em cruz, fonte no
+       cruzamento e quatro canteiros com árvore. */
+    id: 'jardim', nome: 'Jardim', grupo: 'comum', cor: '#4A7C52',
+    x: _jar, y: _jarY, w: vagas(2), h: GRADE.h,
+    porta: null, semParede: true, piso: 'grama', placaAltura: 96,
+    caminhos: [
+      [_jar, _jarY + 86, vagas(2), 38],
+      [_jar + 249, _jarY, 38, GRADE.h]
+    ],
+    canteiros: [
+      [_jar + 26, _jarY + 20, 200, 56],
+      [_jar + 310, _jarY + 20, 200, 56],
+      [_jar + 26, _jarY + 134, 200, 56]
+    ],
+    fontes: [[_jar + 232, _jarY + 69, 72]],
+    bancos: [
+      [_jar + 182, _jarY + 92, 44, 12], [_jar + 300, _jarY + 112, 44, 12],
+      [_jar + 118, _jarY + 118, 12, 40]
+    ],
+    pessoas: [
+      [_jar + 212, _jarY + 80, 1, 0], [_jar + 300, _jarY + 128, 2, 4],
+      [_jar + 148, _jarY + 112, 0, 2]
+    ],
+    plantas: [
+      [_jar + 100, _jarY + 48, 'g'], [_jar + 396, _jarY + 48, 'g'],
+      [_jar + 100, _jarY + 162, 'g'],
+      [_jar + 44, _jarY + 48], [_jar + 162, _jarY + 48],
+      [_jar + 338, _jarY + 48], [_jar + 464, _jarY + 48],
+      [_jar + 44, _jarY + 162], [_jar + 170, _jarY + 162]
+    ]
+  },
+  setor({
+    id: 'produto', nome: 'Produto e Descoberta', cor: '#B5664F',
+    col: 3, lin: 1, porta: 'oeste', tapeteCor: '#E6DCC8',
+    assentos: ['descoberta', 'processos', 0, 0, 0, 0]
+  }),
+
+  /* ---- fileira 2 ---- */
+  setor({
+    id: 'qa', nome: 'Qualidade e Avaliação', cor: '#6B7FA0',
+    col: 0, lin: 2, porta: 'leste', tapeteCor: '#D6DFD9',
+    assentos: ['avaliador', 'red-team', 0, 0, 0, 0]
+  }),
+  setor({
+    id: 'governanca', nome: 'Segurança e Governança', cor: '#4A7C52',
+    col: 1, lin: 2, porta: 'norte', tapeteCor: '#DDE4DC',
+    assentos: ['governanca', 'seguranca', 0, 0, 0, 0]
+  }),
+  setor({
+    id: 'suporte', nome: 'Operações e Sucesso do Cliente', cor: '#3F7A8C',
+    col: 2, lin: 2, porta: 'norte', placaAltura: 76, tapeteCor: '#CFDAD4',
+    assentos: ['suporte', 'customer-success', 0, 0, 0, 0]
+  }),
+  setor({
+    id: 'treinamento', nome: 'Treinamento e Evolução', cor: '#6E7A74',
+    col: 3, lin: 2, porta: 'oeste', tapeteCor: '#E0D6C2',
+    assentos: [0, 0, 0, 0, 0, 0]
+  }),
+
+  /* ---- fileira 3: o fundo do andar ---- */
+  setor({
+    id: 'financeiro', nome: 'Financeiro e Pessoas', cor: '#5A8468',
+    col: 0, lin: 3, porta: 'leste', tapeteCor: '#E3DAC4',
+    assentos: ['financeiro', 'pessoas', 0, 0, 0, 0]
+  }),
+  setor({
+    id: 'bpo', nome: 'BPO', cor: '#7F9452',
+    col: 1, lin: 3, porta: 'norte', tapeteCor: '#DDE4DC',
+    assentos: ['operador-bpo', 'supervisor-bpo', 0, 0, 0, 0]
+  }),
   {
     id: 'squads', nome: 'Sala de squads', grupo: 'comum', cor: '#7A6A8C',
-    x: 796, y: 0, w: 154, h: 230, porta: 'sul',
-    cabines: [[812, 30, 122, 52], [812, 92, 122, 52], [812, 154, 122, 52]],
-    mesas: [[898, 38, 28, 32], [898, 100, 28, 32], [898, 162, 28, 32]],
-    pessoas: [[874, 122, 3, 6], [874, 184, 1, 1]],
-    cadeiras: [[874, 60]],
-    plantas: [[934, 208]]
+    x: _sqd, y: _sqdY, w: GRADE.w, h: GRADE.h, porta: 'norte',
+    tapete: [_sqd + 28, _sqdY + 110, 194, 70], tapeteCor: '#D6DFD9',
+    cabines: [[_sqd + 30, _sqdY + 30, 86, 62], [_sqd + 134, _sqdY + 30, 86, 62]],
+    mesas: [
+      [_sqd + 44, _sqdY + 124, 70, 38, { r: 10 }],
+      [_sqd + 136, _sqdY + 124, 70, 38, { r: 10 }]
+    ],
+    pessoas: [[_sqd + 62, _sqdY + 70, 1, 5], [_sqd + 166, _sqdY + 70, 3, 1]],
+    cadeiras: [[_sqd + 78, _sqdY + 172], [_sqd + 170, _sqdY + 172]],
+    quadros: [[_sqd + 125, _sqdY + 24]],
+    plantas: [[_sqd + 26, _sqdY + 188], [_sqd + 224, _sqdY + 188]]
   },
   {
     id: 'copa', nome: 'Lounge', grupo: 'comum', cor: '#C2A05A',
-    x: 966, y: 0, w: 174, h: 230, porta: 'sul',
-    tapete: [982, 112, 144, 94], tapeteCor: '#E6DCC8',
+    x: _lng, y: _lngY, w: GRADE.w, h: GRADE.h, porta: 'oeste',
+    tapete: [_lng + 30, _lngY + 46, 190, 116], tapeteCor: '#E0D6C2',
     mesas: [
-      [984, 40, 138, 32],                               // bancada
-      [992, 122, 50, 50, { r: '50%' }],
-      [1070, 122, 50, 50, { r: '50%' }]
+      [_lng + 44, _lngY + 58, 108, 32, { r: 14, cor: '#CFC9BE' }],     // sofás
+      [_lng + 44, _lngY + 130, 108, 32, { r: 14, cor: '#CFC9BE' }],
+      [_lng + 76, _lngY + 98, 44, 44, { r: '50%' }],                   // mesa de centro
+      [_lng + 172, _lngY + 48, 44, 120, { r: 8, cor: '#C6B6A6' }]      // bancada da copa
     ],
-    objetos: [
-      [1008, 50, 24, 28, '#2A2F35'],                    // máquina de café
-      [1048, 50, 16, 21, '#B8C2BA']
-    ],
-    pessoas: [[1016, 150, 0, 4], [1062, 198, 2, 2]],
-    cadeiras: [[1096, 150]],
-    plantas: [[1124, 44], [982, 206]]
-  },
-  {
-    id: 'engenharia', nome: 'Engenharia', grupo: 'setor', cor: '#2F6B5E',
-    x: 0, y: 246, w: 290, h: 364, porta: 'leste', placaAltura: 64,
-    tapete: [28, 288, 240, 300], tapeteCor: '#CFDAD4',
-    bancadas: [[34, 306, 230, 34], [34, 376, 230, 34]],
-    estacoes: [
-      [72, 316, 'dev-apps'], [150, 316, 'dev-sistemas'], [228, 316, 'integracoes'],
-      [72, 386, 'devops'],   [150, 386, 0],              [228, 386, 0]
-    ],
-    mesas: [
-      [38, 470, 112, 34, { r: 14, cor: '#CFC9BE' }],     // canto de conversa
-      [170, 468, 62, 38, { r: 10 }]
-    ],
-    cadeiras: [[196, 516]],
-    quadros: [[96, 556]],
-    estantes: [[50, 274], [248, 274]],
-    plantas: [[24, 590], [266, 590]]
-  },
-  {
-    id: 'produto', nome: 'Produto e Descoberta', grupo: 'setor', cor: '#B5664F',
-    x: 0, y: 626, w: 290, h: 244, porta: 'leste',
-    tapete: [28, 668, 240, 182], tapeteCor: '#E0D6C2',
-    bancadas: [[34, 686, 230, 34], [34, 760, 230, 34]],
-    estacoes: [
-      [72, 696, 'descoberta'], [150, 696, 'processos'], [228, 696, 0],
-      [72, 770, 0],            [150, 770, 0],           [228, 770, 0]
-    ],
-    estantes: [[50, 654]],
-    quadros: [[124, 840]],
-    plantas: [[266, 654], [26, 846]]
-  },
-  {
-    id: 'governanca', nome: 'Segurança e Governança', grupo: 'setor', cor: '#4A7C52',
-    x: 850, y: 246, w: 290, h: 244, porta: 'oeste',
-    tapete: [878, 288, 240, 182], tapeteCor: '#DDE4DC',
-    bancadas: [[884, 306, 230, 34], [884, 380, 230, 34]],
-    estacoes: [
-      [922, 316, 'governanca'], [1000, 316, 'seguranca'], [1078, 316, 0],
-      [922, 390, 0],            [1000, 390, 0],           [1078, 390, 0]
-    ],
-    estantes: [[902, 274], [1100, 274]],
-    telas: [[930, 452, 84, 48]],
-    plantas: [[1124, 466]]
-  },
-  {
-    id: 'qa', nome: 'Qualidade e Avaliação', grupo: 'setor', cor: '#6B7FA0',
-    x: 850, y: 506, w: 290, h: 194, porta: 'oeste',
-    tapete: [878, 548, 240, 128], tapeteCor: '#E3DAC4',
-    bancadas: [[884, 566, 230, 34], [884, 634, 230, 34]],
-    estacoes: [
-      [922, 576, 'avaliador'], [1000, 576, 'red-team'], [1078, 576, 0],
-      [922, 644, 0],           [1000, 644, 0],          [1078, 644, 0]
-    ],
-    estantes: [[902, 534]],
-    plantas: [[1124, 676]]
-  },
-  {
-    id: 'treinamento', nome: 'Treinamento e Evolução', grupo: 'setor', cor: '#6E7A74',
-    x: 850, y: 716, w: 290, h: 154, porta: 'oeste',
-    tapete: [878, 744, 240, 112], tapeteCor: '#D6DFD9',
-    bancadas: [[884, 750, 230, 30], [884, 806, 230, 30]],
-    estacoes: [
-      [922, 758, 0], [1000, 758, 0], [1078, 758, 0],
-      [922, 814, 0], [1000, 814, 0], [1078, 814, 0]
-    ],
-    estantes: [[902, 734]],
-    plantas: [[1124, 846]]
-  },
-  {
-    id: 'comercial', nome: 'Comercial e Marketing', grupo: 'setor', cor: '#C98B3F',
-    x: 0, y: 896, w: 270, h: 164, porta: 'norte',
-    tapete: [28, 936, 220, 108], tapeteCor: '#E6DCC8',
-    bancadas: [[34, 950, 210, 32], [34, 1008, 210, 32]],
-    estacoes: [
-      [68, 958, 'qualificador'], [140, 958, 'propostas'], [212, 958, 'marketing'],
-      [68, 1016, 0],             [140, 1016, 0],          [212, 1016, 0]
-    ],
-    estantes: [[50, 924]],
-    plantas: [[248, 924], [24, 1040]]
-  },
-  {
-    id: 'bpo', nome: 'BPO', grupo: 'setor', cor: '#7F9452',
-    x: 286, y: 896, w: 244, h: 164, porta: 'norte',
-    tapete: [314, 936, 190, 108], tapeteCor: '#CFDAD4',
-    bancadas: [[318, 950, 186, 32], [318, 1008, 186, 32]],
-    estacoes: [
-      [352, 958, 'operador-bpo'], [412, 958, 'supervisor-bpo'], [472, 958, 0],
-      [352, 1016, 0],             [412, 1016, 0],               [472, 1016, 0]
-    ],
-    estantes: [[336, 924]],
-    plantas: [[508, 924]]
-  },
-  {
-    id: 'financeiro', nome: 'Financeiro e Pessoas', grupo: 'setor', cor: '#5A8468',
-    x: 546, y: 896, w: 244, h: 164, porta: 'norte',
-    tapete: [574, 936, 190, 108], tapeteCor: '#E0D6C2',
-    bancadas: [[578, 950, 186, 32], [578, 1008, 186, 32]],
-    estacoes: [
-      [612, 958, 'financeiro'], [672, 958, 'pessoas'], [732, 958, 0],
-      [612, 1016, 0],           [672, 1016, 0],        [732, 1016, 0]
-    ],
-    estantes: [[596, 924]],
-    plantas: [[768, 924]]
-  },
-  {
-    id: 'suporte', nome: 'Operações e Sucesso do Cliente', grupo: 'setor', cor: '#3F7A8C',
-    x: 806, y: 896, w: 334, h: 164, porta: 'norte', placaAltura: 64,
-    tapete: [834, 936, 280, 108], tapeteCor: '#DDE4DC',
-    bancadas: [[838, 950, 276, 32], [838, 1008, 276, 32]],
-    estacoes: [
-      [876, 958, 'suporte'], [976, 958, 'customer-success'], [1076, 958, 0],
-      [876, 1016, 0],        [976, 1016, 0],                 [1076, 1016, 0]
-    ],
-    estantes: [[856, 924], [1104, 924]],
-    plantas: [[1124, 1040]]
-  },
-  {
-    id: 'atrio', nome: 'Átrio', grupo: 'comum', cor: '#A86B45',
-    x: 340, y: 280, w: 460, h: 565, porta: null, semParede: true, placaAltura: 100,
-    jardim: [360, 280, 420, 420],
-    circulo: [395, 315, 350, 350],
-    tapete: [480, 400, 180, 180], tapeteCor: '#E3DAC4', tapeteRedondo: true,
-    mesas: [
-      [540, 460, 60, 60, { r: '50%' }],                        // mesa de centro
-      [512, 368, 116, 34, { r: 14, cor: '#CFC9BE' }],          // sofás
-      [480, 570, 116, 34, { r: 14, cor: '#CFC9BE', gira: 26 }],
-      [650, 440, 34, 112, { r: 14, cor: '#CFC9BE', gira: -12 }],
-      [460, 462, 40, 40, { r: '50%', cor: '#C6B6A6' }],        // pufes
-      [636, 566, 40, 40, { r: '50%', cor: '#C6B6A6' }]
-    ],
-    pessoas: [[545, 392, 1, 0], [520, 592, 2, 4], [662, 500, 0, 2], [600, 622, 3, 3]],
-    plantas: [[436, 356, 'g'], [704, 356, 'g'], [436, 624, 'g'], [704, 624, 'g']]
+    pessoas: [[_lng + 72, _lngY + 86, 2, 4], [_lng + 112, _lngY + 158, 0, 6]],
+    cadeiras: [[_lng + 150, _lngY + 104]],
+    plantas: [[_lng + 26, _lngY + 30], [_lng + 26, _lngY + 188], [_lng + 224, _lngY + 188]]
   }
 ];
 
-/** Pods de reunião: salas de vidro soltas e giradas, fora da malha. */
-const PODS = [
-  {
-    id: 'pod-a', x: 360, y: 717, w: 130, h: 110, gira: 18,
-    mesa: [402, 749, 46, 46],
-    pessoas: [[456, 756, 1, 6]],
-    cadeiras: [[396, 744], [424, 804]]
-  },
-  {
-    id: 'pod-b', x: 520, y: 717, w: 130, h: 110, gira: -16,
-    mesa: [562, 749, 46, 46],
-    pessoas: [[556, 744, 0, 1]],
-    cadeiras: [[616, 752], [584, 804]]
-  }
-];
-
-/** Deck baixo de madeira, elevado 14 sobre o piso. */
+/* O deck de madeira, agora dentro do jardim: uma plataforma baixa no canto
+   leste do pátio, com pufes, duas árvores grandes e quem sentou ali. Era a
+   peça do átrio que fazia falta — num jardim ela é o lugar de sentar. */
 const DECK = {
-  base: [668, 692, 126, 146],
-  topo: [672, 696, 118, 138],
-  altura: 14,
-  pufes: [[700, 750, 38, 38], [742, 792, 38, 38]],
-  plantas: [[776, 712]],
-  pessoas: [[714, 806, 2, 5]]
+  altura: 12,
+  base:   [_jar + 310, _jarY + 130, 200, 60],
+  topo:   [_jar + 310, _jarY + 130, 200, 60],
+  pufes:  [[_jar + 334, _jarY + 144, 30, 30], [_jar + 452, _jarY + 144, 30, 30]],
+  plantas: [[_jar + 398, _jarY + 142]],
+  pessoas: [[_jar + 362, _jarY + 174, 1, 4], [_jar + 482, _jarY + 174, 3, 2]]
 };
 
-/** Quem circula pelos corredores. */
+
+/* Gente e verde andando pelos corredores, para o vão entre as salas não ficar
+   um vazio morto. As posições são no corredor, nunca dentro de uma sala. */
 const CORREDOR = {
-  pessoas: [[318, 240, 1, 2], [884, 232, 0, 6], [318, 660, 3, 0], [820, 600, 2, 1], [620, 876, 1, 3]],
-  plantas: [[314, 232], [822, 880], [306, 880], [628, 236]]
+  pessoas: [
+    [colX(0) + 268, linY(0) + 100, 1, 2],
+    [colX(2) + 268, linY(1) + 60, 0, 6],
+    [colX(1) + 120, linY(2) - 22, 3, 0],
+    [colX(3) - 20, linY(2) + 150, 2, 1],
+    [colX(1) + 200, linY(3) - 20, 1, 3],
+    [colX(0) + 268, linY(3) + 90, 2, 7]
+  ],
+  plantas: [
+    [colX(0) + 266, linY(1) - 20], [colX(2) + 266, linY(0) + 180],
+    [colX(1) - 20, linY(3) - 18], [colX(3) - 18, linY(0) + 190]
+  ]
 };

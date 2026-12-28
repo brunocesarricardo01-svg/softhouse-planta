@@ -1,14 +1,26 @@
 # SoftHouse — a planta
 
-A planta isométrica do SoftHouse: catorze salas fechadas em anel, átrio com
-jardim interno no centro, 57 lugares. Uma página só, sem dependência nenhuma —
-HTML, CSS e JavaScript puro. A isometria é CSS 3D (`rotateX(60deg)
-rotateZ(45deg)`), não imagem: cada sala, mesa e pessoa é um elemento.
+O andar do SoftHouse em duas vistas: 15 salas numa grade de quatro por quatro,
+jardim no meio, 57 lugares e 22 agentes sentados.
 
 **Ver:** <https://brunocesarricardo01-svg.github.io/softhouse-planta/>
 
+| | |
+|---|---|
+| [`index.html`](index.html) | A planta isométrica em CSS 3D (`rotateX(60deg) rotateZ(45deg)`), sem imagem: cada sala, mesa e pessoa é um elemento. |
+| [`escritorio-3d.html`](escritorio-3d.html) | O mesmo andar em 3D de verdade, com Three.js — geometria, luz direcional e sombra calculada. |
+
+As duas leem o mesmo `js/planta.js`. Mudar uma sala lá muda as duas telas: a
+planta é a fonte, as vistas só a desenham. O 3D converte na escala dela —
+40px de plano valem 1 metro, que é a malha da planta.
+
 Clique numa sala ou numa estação para abrir a ficha. Arraste para andar pelo
-andar; `+` e `−` aproximam.
+andar; `+` e `−` aproximam. No 3D, as pílulas de setor levam a câmera até a
+sala.
+
+Esta é a vitrine, estática: não há escritório atrás dela. Por isso os
+contadores que dependem do servidor — quantos agentes trabalhando, quantos
+sistemas no ar — mostram `—` em vez de zero, que seria mentira.
 
 ## Só a tela
 

@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SoftHouse — o escritório em 3D</title>
+<link rel="icon" href="favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@600;700;800&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/escritorio-3d.css">
+</head>
+<body>
+
+<div class="cartao">
+
+  <header class="cartao-topo">
+    <div class="marca">
+      <span class="logo" aria-hidden="true"><i></i><i></i></span>
+      <strong>SoftHouse</strong>
+      <span class="trilha">›</span>
+      <span class="trilha">Ao vivo</span>
+    </div>
+    <a class="pedido" href="index.html">Ver a planta 2D</a>
+  </header>
+
+  <div class="cartao-titulo">
+    <h1>Meu escritório de agentes</h1>
+    <span class="vivos"><i></i><strong id="conta-vivos">—</strong>&nbsp;agentes no andar</span>
+  </div>
+
+  <nav class="filtros" id="filtros" aria-label="Setores"></nav>
+
+  <div class="cena" id="cena">
+    <canvas id="tela"></canvas>
+    <div class="etiquetas" id="etiquetas"></div>
+
+    <div class="rodape-esq" id="resumo">—</div>
+    <div class="rodape-dir">
+      <button type="button" id="menos" aria-label="Afastar">−</button>
+      <span id="zoom">100%</span>
+      <button type="button" id="mais" aria-label="Aproximar">+</button>
+    </div>
+    <p class="carregando" id="carregando">montando o andar…</p>
+  </div>
+
+</div>
+
+<p class="nota" id="nota">
+  O andar inteiro, gerado da mesma planta do escritório 2D.
+  Arraste para girar, role para aproximar, clique num agente.
+</p>
+
+<!-- A planta é a fonte única: o 3D não redesenha nada, lê daqui. -->
+<script src="js/planta.js"></script>
+<script>
+  /* Ponte do script clássico para o módulo: as constantes da planta vivem no
+     escopo léxico global, e passá-las por um objeto é mais honesto do que
+     depender de o módulo enxergá-las por nome. */
+  window.PLANTA_DADOS = {
+    PLANTA: PLANTA, SALAS: SALAS, AGENTES: AGENTES, BANCO: BANCO,
+    CORREDOR: CORREDOR, DECK: DECK,
+    PELES: PELES, ROUPAS: ROUPAS, CABELOS: CABELOS
+  };
+</script>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/" } }
+</script>
+<script type="module" src="js/escritorio-3d.js"></script>
+</body>
+</html>
