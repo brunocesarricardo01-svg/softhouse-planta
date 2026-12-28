@@ -70,10 +70,18 @@
     return novo('div', 'bb', null, pin);
   }
 
+  /* O boneco do GFI tem cabelo, rosto e gola — três detalhes que custam pouco
+     e mudam tudo: sem eles cada pessoa é uma bolha, e o andar inteiro vira um
+     amontoado de manchas iguais. O cabelo sai de pele+roupa para não precisar
+     mexer em nenhuma das chamadas que já existem na planta. */
   function pessoa(x, y, pele, roupa, z, pai) {
     var col = novo('div', 'col', null, fixar(x, y, z, pai));
-    novo('div', 'cabeca', { background: PELES[pele % PELES.length] }, col);
-    novo('div', 'tronco', { background: ROUPAS[roupa % ROUPAS.length] }, col);
+    var cab = novo('div', 'cabeca', { background: PELES[pele % PELES.length] }, col);
+    novo('i', 'cabelo', { background: CABELOS[(pele + roupa) % CABELOS.length] }, cab);
+    novo('i', 'olhos', null, cab);
+    var tr = novo('div', 'tronco', { background: ROUPAS[roupa % ROUPAS.length] }, col);
+    novo('i', 'gola', null, tr);
+    novo('div', 'sombra-pe', null, col);
   }
 
   function vegetacao(x, y, grande, z, pai) {
@@ -1292,6 +1300,11 @@
   }
 
   /** o "!" na estação de quem tem entrega esperando */
+  function baterPonto() {
+    pintarRelogio();
+    pintarPlacar();
+  }
+
   function marcarPendentes() {
     var total = APROVACOES.quantasEsperam();
     botaoAprovacoes.hidden = !SISTEMAS.temApi();
@@ -1442,7 +1455,7 @@
 
   // ---------------------------------------------------------- zoom e arrastar
 
-  var LARGURA = 1560, ALTURA = 1000;   // a cena projetada, com folga
+  var LARGURA = 1560, ALTURA = 820;    // a cena projetada (1556x778), com folga
   var valorZoom = document.getElementById('zoom-valor');
   var zoom = 1, zoomManual = false;
 
@@ -1451,13 +1464,21 @@
     palco.style.setProperty('--zoom', zoom);
     caixa.style.width = Math.round(LARGURA * zoom) + 'px';
     caixa.style.height = Math.round(ALTURA * zoom) + 'px';
-    caixa.style.margin = LARGURA * zoom <= palco.clientWidth ? '0 auto' : '0';
+    /* Centraliza nos dois eixos quando a planta cabe inteira: encostada no
+       alto, ela ficava com uma faixa de bege só embaixo. */
+    var cabeX = LARGURA * zoom <= palco.clientWidth;
+    var sobraY = palco.clientHeight - ALTURA * zoom;
+    caixa.style.marginLeft = caixa.style.marginRight = cabeX ? 'auto' : '0';
+    caixa.style.marginTop = sobraY > 0 ? Math.round(sobraY / 2) + 'px' : '0';
     valorZoom.textContent = 'Zoom ' + Math.round(zoom * 100) + '%';
   }
 
-  /** Zoom que faz a planta inteira caber na largura disponível. */
+  /** Zoom que faz a planta inteira caber no palco — nas duas medidas.
+      Olhar só a largura deixava altura sobrando sem ninguém usar. */
   function ajustar() {
-    aplicarZoom(Math.min(1, (palco.clientWidth - 24) / LARGURA));
+    var porLargura = (palco.clientWidth - 24) / LARGURA;
+    var porAltura  = (palco.clientHeight - 16) / ALTURA;
+    aplicarZoom(Math.min(1.8, porLargura, porAltura));
   }
 
   function aproximar(d) {
@@ -1565,6 +1586,52 @@
   APROVACOES.onChange(marcarPendentes);
 
   var marcaFila = -1;
+  /* ------------------------------------------------- a barra de cima viva
+
+     Relógio e três contadores. Nenhum deles inventa número: a equipe vem do
+     quadro, "trabalhando" vem das mesas acesas e "no ar" vem do registro de
+     sistemas, que já é consultado de qualquer jeito. */
+
+  function pintarRelogio() {
+    var d = new Date();
+    var h = document.getElementById('hora');
+    if (h) h.textContent = String(d.getHours()).padStart(2, '0') + ':' +
+                           String(d.getMinutes()).padStart(2, '0');
+  }
+
+  function porNumero(id, n) {
+    var e = document.getElementById(id);
+    if (e && e.textContent !== String(n)) e.textContent = n;
+  }
+
+  function pintarPlacar() {
+    /* Quem senta no andar, não o quadro inteiro: o banco de talentos tem
+       agente que ainda não tem cadeira, e contá-lo aqui inflava o número. */
+    var sentados = 0;
+    SALAS.forEach(function (s) { sentados += estacoesDe(s).ocupadas; });
+    porNumero('c-equipe', sentados);
+
+    /* Sem escritório atrás — a planta publicada, por exemplo — estes dois não
+       têm resposta. Zero ali seria mentira: diria "ninguém trabalhando" onde
+       o certo é "daqui não dá para saber". */
+    if (!SISTEMAS.temApi()) {
+      porNumero('c-trabalhando', '—');
+      porNumero('c-sistemas', '—');
+      return;
+    }
+
+    var noAr = 0;
+    SISTEMAS.todos().forEach(function (s) {
+      if (s.estado === 'no ar' || s.estado === 'web') noAr++;
+    });
+    porNumero('c-sistemas', noAr);
+
+    fetch('api/mesas', { headers: { 'Accept': 'application/json' } })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) { if (d) porNumero('c-trabalhando', d.trabalhando || 0); })
+      .catch(function () { /* escritório fora do ar: o número fica como estava */ });
+  }
+
   function conferirFila() {
     if (!SISTEMAS.temApi()) return;
     APROVACOES.listar({ estado: 'pendente' }).then(function () {
@@ -1579,4 +1646,11 @@
   }
   setTimeout(conferirFila, 400);
   setInterval(function () { if (!filaAberta) conferirFila(); }, 6000);
+
+  /* O relógio bate de minuto em minuto; os contadores a cada seis segundos,
+     na mesma batida da fila, para não multiplicar conversa com o servidor. */
+  baterPonto();
+  setInterval(pintarRelogio, 20000);
+  setInterval(pintarPlacar, 6000);
+  SISTEMAS.onChange(pintarPlacar);
 })();

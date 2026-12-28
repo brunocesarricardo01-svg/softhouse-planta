@@ -1,41 +1,56 @@
 /* ------------------------------------------------------------------ tema */
 :root {
-  --fundo: #ECEEF0;
-  --tinta: #1C2126;
-  --tinta-media: #3C434A;
-  --tinta-fraca: #5F6770;
-  --marca: #2E6E64;
-  --ok: #3E9E7A;
-  --subindo: #C98F45;
-  --caiu: #C2564A;
-  --web: #4E7FA8;
-  --off: #9AA2AA;
-  --borda: #D3D6DA;
+  /* A paleta é a do GFI — Midnight, Deep Emerald, Champagne, Warm Ivory — para
+     os dois escritórios se reconhecerem como da mesma casa. */
+  --midnight:  #102A2B;
+  --emerald:   #006B5E;
+  --emerald-f: #0A4F47;
+  --champagne: #D8C49A;
+  --ivory:     #F5F2EA;
 
-  --sala: #EDE7DC;              /* piso das salas */
-  --parede-topo: #3B4147;       /* topo das paredes */
-  --parede-escura: #2E343A;     /* face que a câmera vê por fora */
-  --parede-clara: #EFEBE3;      /* face que a câmera vê por dentro */
-  --vidro: #C3D6E2;
-  --porta-clara: #DBD4C7;
-  --porta-escura: #59616A;
-  --baia: #474E57;              /* painel de baia */
-  --baia-topo: #59616A;
+  --fundo: #F5F2EA;
+  --tinta: #102A2B;
+  --tinta-media: #2C4544;
+  --tinta-fraca: #5B6E6C;
+  --marca: #006B5E;
+  --ok: #0F8A5F;
+  --subindo: #B5790A;
+  --caiu: #B2493E;
+  --web: #3F6F86;
+  --off: #8A8D91;
+  --borda: #E5DCC8;
 
-  --bancada: #CFC8BB;
-  --movel: #DAD4C8;
-  --monitor: #1E2328;
-  --cadeira: #4E555E;
-  --folha: #5E8E69;
-  --folha-g: #558060;
-  --vaso: #8A8276;
-  --jardim: #CFDCC7;
-  --deck: #D9C4A4;
-  --deck-base: #BCA98C;
+  --sala: #F2EDE1;              /* piso das salas */
+  --ladrilho: rgba(16, 42, 43, .035);  /* o xadrez por cima do piso */
+  /* As paredes do GFI são baixas e claras, com um fio escuro no topo: a vista
+     passa por cima e o andar inteiro se lê de uma vez. As antigas eram blocos
+     de grafite que escondiam metade das salas do fundo. */
+  --parede-topo: #EFE9D8;       /* o topo é claro; o verde é só o fio da borda */
+  --parede-fio: #0A4F47;        /* o fio que corre no alto, como no GFI */
+  --parede-escura: #E8E1D0;     /* face que a câmera vê por fora */
+  --parede-clara: #FFFDF9;      /* face que a câmera vê por dentro */
+  --vidro: #CBDED6;
+  --porta-clara: #E6DFCE;
+  --porta-escura: #0A4F47;
+  --baia: #DCD3BF;              /* painel de baia */
+  --baia-topo: #CBC0A8;
 
-  --fonte: Inter, "Segoe UI", system-ui, sans-serif;
+  --bancada: #EFE9DA;
+  --movel: #E6DFCE;
+  --monitor: #15302F;
+  --cadeira: #1B3534;
+  --folha: #2F6B4F;
+  --folha-g: #27593F;
+  --vaso: #9A8E76;
+  --jardim: #D7E2CC;
+  --deck: #D8C49A;
+  --deck-base: #BFA87E;
+
+  --fonte: "Barlow Semi Condensed", Barlow, "Segoe UI", system-ui, sans-serif;
+  --titulo: Barlow, "Segoe UI", system-ui, sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
 }
+
 
 * { box-sizing: border-box; }
 
@@ -49,6 +64,8 @@ body {
   min-height: 100vh;
 }
 
+
+
 .sr-only {
   position: absolute;
   width: 1px; height: 1px;
@@ -59,20 +76,77 @@ body {
 }
 
 .rotulo {
-  font: 600 10px var(--mono);
+  font: 600 10.5px var(--fonte);
   letter-spacing: .14em;
   text-transform: uppercase;
   color: var(--tinta-fraca);
 }
 
 /* ---------------------------------------------------------------- cabeçalho */
+/* A barra escura do GFI: a marca à esquerda, relógio, os contadores vivos e as
+   ações à direita. Ela é o que faz os dois escritórios se reconhecerem de
+   longe, antes mesmo de alguém olhar o andar. */
 .topo {
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
+  align-items: center;
+  gap: 22px;
+  height: 62px;
+  padding: 0 20px;
+  background: var(--midnight);
+  color: #EFE9D8;
+  box-shadow: 0 1px 0 rgba(16, 42, 43, .18);
+}
+
+.relogio {
+  display: flex; flex-direction: column; align-items: center;
+  padding: 0 20px;
+  border-left: 1px solid rgba(239, 233, 216, .16);
+  border-right: 1px solid rgba(239, 233, 216, .16);
+}
+.relogio strong { font: 700 21px/1 var(--titulo); letter-spacing: .5px; }
+.relogio span {
+  margin-top: 3px;
+  font: 600 10px/1 var(--fonte);
+  letter-spacing: .14em; text-transform: uppercase;
+  color: rgba(239, 233, 216, .62);
+}
+
+.placar { display: flex; gap: 10px; }
+.conta {
+  min-width: 86px;
+  padding: 7px 12px;
+  border-radius: 8px;
+  background: rgba(239, 233, 216, .07);
+  border: 1px solid rgba(239, 233, 216, .13);
+  text-align: center;
+}
+.conta strong { display: block; font: 700 19px/1 var(--titulo); color: var(--champagne); }
+.conta span {
+  display: block; margin-top: 3px;
+  font: 600 9.5px/1 var(--fonte);
+  letter-spacing: .13em; text-transform: uppercase;
+  color: rgba(239, 233, 216, .62);
+}
+.topo .meta { margin-left: auto; }
+
+.subtitulo {
+  display: flex;
+  align-items: baseline;
   justify-content: space-between;
-  gap: 24px;
-  padding: 32px 44px 18px;
+  gap: 32px;
+  padding: 14px 24px 6px;
+}
+.subtitulo p {
+  margin: 0; max-width: 56ch;
+  font-size: 13.5px; line-height: 1.55;
+  color: var(--tinta-fraca);
+}
+.subtitulo strong {
+  flex: none;
+  color: var(--tinta-fraca);
+  font: 600 12.5px var(--fonte);
+  letter-spacing: .06em;
+  text-transform: uppercase;
 }
 
 .marca { display: flex; align-items: center; gap: 12px; }
@@ -80,13 +154,13 @@ body {
 .sigla {
   width: 30px; height: 30px;
   border-radius: 9px;
-  background: var(--marca);
+  background: var(--champagne);
   display: flex; align-items: center; justify-content: center;
 }
-.sigla span { width: 11px; height: 11px; border-radius: 3px; background: var(--fundo); }
+.sigla span { width: 11px; height: 11px; border-radius: 3px; background: var(--midnight); }
 
-.topo h1 { margin: 0; font: 700 29px/1 var(--fonte); letter-spacing: -.7px; }
-.topo p { margin: 8px 0 0; max-width: 46ch; font-size: 13.5px; line-height: 1.55; color: var(--tinta-fraca); }
+.topo h1 { margin: 0; font: 700 21px/1 var(--titulo); letter-spacing: .4px; text-transform: uppercase; }
+
 
 .meta { text-align: right; }
 .meta strong { display: block; margin-top: 6px; font: 600 15px var(--mono); letter-spacing: .01em; }
@@ -119,7 +193,7 @@ body {
 .cena-caixa {
   position: relative;
   width: 1560px;
-  height: 1000px;
+  height: 820px;
 }
 
 .cena-wrap {
@@ -127,7 +201,7 @@ body {
   left: 0;
   top: 0;
   width: 1560px;
-  height: 1000px;
+  height: 820px;
   transform: scale(var(--zoom, 1));
   transform-origin: top left;
 }
@@ -199,7 +273,11 @@ body {
   font: inherit;
   cursor: inherit;
   border-radius: 3px;
-  background: var(--sala);
+  /* O xadrez do GFI: ladrilho claro, de baixíssimo contraste. Dá escala ao
+     andar — sem ele o piso é uma mancha e as salas parecem flutuar. */
+  background:
+    repeating-conic-gradient(var(--ladrilho) 0% 25%, transparent 0% 50%) 0 0 / 40px 40px,
+    var(--sala);
   transition: box-shadow .15s ease;
 }
 .sala.redonda { border-radius: 50%; background: #E6E2D8; }
@@ -244,11 +322,18 @@ body {
   transform-origin: right;
   transform: rotateY(90deg);
 }
-.par-y.clara, .par-x.clara { background: var(--parede-clara); box-shadow: inset 0 -2px 0 rgba(28, 33, 38, .1); }
+.par-y.clara, .par-x.clara { background: var(--parede-clara); box-shadow: inset 0 -2px 0 rgba(16, 42, 43, .07); }
 .par-y.escura, .par-x.escura { background: var(--parede-escura); }
 .par-y.baia { background: var(--baia); border-radius: 2px 2px 0 0; }
 
-.parede-topo { position: absolute; background: var(--parede-topo); }
+/* O topo da parede é claro, e o verde aparece só como um fio na borda. Pintar
+   o topo inteiro de verde transformava cada parede num bloco maciço e o andar
+   virava um emaranhado de faixas. */
+.parede-topo {
+  position: absolute;
+  background: var(--parede-topo);
+  box-shadow: inset 0 0 0 1px var(--parede-fio);
+}
 .baia-topo { position: absolute; background: var(--baia-topo); border-radius: 2px; }
 
 .vidro {
@@ -279,8 +364,43 @@ body {
 }
 .col { display: flex; flex-direction: column; align-items: center; }
 
-.cabeca { width: 14px; height: 14px; border-radius: 50%; }
-.tronco { width: 20px; height: 24px; border-radius: 8px 8px 3px 3px; margin-top: -1px; }
+/* Pixel-art de perto: cabeça quadradinha, cabelo por cima, dois olhos e uma
+   gola. O arredondamento é pequeno de propósito — bola vira bolha. */
+.cabeca {
+  position: relative;
+  width: 14px; height: 14px;
+  border-radius: 4px;
+  overflow: hidden;
+}
+.cabeca .cabelo {
+  position: absolute; top: 0; left: 0; right: 0; height: 5px;
+  border-radius: 4px 4px 1px 1px;
+}
+.cabeca .olhos {
+  position: absolute; top: 7px; left: 3px;
+  width: 2px; height: 2px; border-radius: 1px;
+  background: rgba(16, 42, 43, .72);
+  box-shadow: 6px 0 0 rgba(16, 42, 43, .72);
+}
+.tronco {
+  position: relative;
+  width: 20px; height: 24px;
+  border-radius: 6px 6px 3px 3px;
+  margin-top: -1px;
+}
+.tronco .gola {
+  position: absolute; top: 0; left: 50%;
+  width: 8px; height: 5px;
+  transform: translateX(-50%);
+  border-radius: 0 0 4px 4px;
+  background: rgba(255, 253, 249, .4);
+}
+.sombra-pe {
+  width: 18px; height: 5px;
+  margin-top: -2px;
+  border-radius: 50%;
+  background: rgba(16, 42, 43, .16);
+}
 
 .estacao {
   display: block;
@@ -340,29 +460,30 @@ body {
   display: flex;
   align-items: center;
   gap: 7px;
-  background: #FFFFFF;
-  border-radius: 6px;
-  padding: 5px 10px;
-  font: 600 11px var(--mono);
-  letter-spacing: .07em;
+  background: #FFFDF9;
+  border-radius: 5px;
+  padding: 4px 9px;
+  font: 600 11.5px var(--fonte);
+  letter-spacing: .1em;
   text-transform: uppercase;
-  color: var(--tinta);
+  color: var(--midnight);
   white-space: nowrap;
-  box-shadow: 0 2px 9px rgba(28, 33, 38, .22);
+  box-shadow: 0 0 0 1px rgba(16, 42, 43, .1), 0 2px 8px rgba(16, 42, 43, .16);
   transition: box-shadow .15s ease;
 }
-.placa.ativa { box-shadow: 0 0 0 2px var(--cor, var(--marca)), 0 4px 14px rgba(28, 33, 38, .28); }
+.placa.ativa { box-shadow: 0 0 0 2px var(--cor, var(--marca)), 0 4px 14px rgba(16, 42, 43, .26); }
 .ponto { width: 9px; height: 9px; border-radius: 2px; flex: none; }
 
 /* ------------------------------------------------------------------ painel */
 .painel {
   flex: 1 1 280px;
+  max-width: 340px;
   min-width: 0;
-  padding: 0 44px 0 0;
+  padding: 0 24px 16px 0;
 }
 .painel .grupo {
   margin: 18px 0 8px;
-  font: 600 10px var(--mono);
+  font: 600 11px var(--fonte);
   letter-spacing: .14em;
   color: var(--tinta-fraca);
   text-transform: uppercase;
@@ -386,7 +507,7 @@ body {
   cursor: pointer;
 }
 .item span { flex: 1; }
-.item em { font-style: normal; font: 400 11px var(--mono); color: var(--tinta-fraca); }
+.item em { font-style: normal; font: 600 11.5px var(--fonte); letter-spacing: .04em; color: var(--tinta-fraca); }
 .item:hover { background: #E3E5E8; }
 .item:focus-visible { outline: 3px solid var(--marca); outline-offset: -1px; }
 .item[aria-pressed="true"] { background: #FFFFFF; box-shadow: 0 0 0 1px var(--borda); }
@@ -401,16 +522,22 @@ body {
 
 /* ------------------------------------------------------------------- notas */
 .notas {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 44px;
-  padding: 26px 44px 40px;
+  margin-top: 22px;
+  padding-top: 16px;
+  border-top: 1px solid var(--borda);
+  display: grid;
+  gap: 14px;
+}
+.notas p {
+  margin: 5px 0 0;
+  font-size: 12.5px; line-height: 1.5;
+  color: var(--tinta-fraca);
 }
 .notas section { flex: 1 1 240px; min-width: 0; }
 .notas p { margin: 8px 0 0; font-size: 13px; line-height: 1.5; color: var(--tinta-media); }
 
 @media (max-width: 900px) {
-  .topo, .notas { padding-left: 20px; padding-right: 20px; }
+  .topo { padding-left: 14px; padding-right: 14px; }
   .corpo { flex-direction: column; }
   .cenario, .painel { width: 100%; }
   .painel { padding: 0 20px 20px; }
@@ -1049,4 +1176,18 @@ body {
   background: #FEF2F2; color: var(--caiu); border: 1px solid var(--caiu);
   align-self: stretch; max-width: 100%; text-align: left;
   max-height: 260px; overflow-y: auto;
+}
+
+/* Tela cheia como a do GFI: a barra em cima, e o resto da altura é do andar.
+   Antes a página rolava e a planta ficava espremida num terço da tela, com
+   bege sobrando em cima e embaixo. Só da largura de tablet para cima — no
+   celular a página volta a rolar, que é o que funciona lá. */
+@media (min-width: 901px) {
+  body { height: 100vh; overflow: hidden; }
+  /* align-items: stretch anula o flex-start do .corpo: sem isto os filhos
+     se encolhem ao conteúdo e o palco fica com 377px num espaço de 644. */
+  .corpo { min-height: 0; flex-wrap: nowrap; align-items: stretch; }
+  .cenario { display: flex; flex-direction: column; min-height: 0; }
+  .palco { flex: 1; min-height: 0; }
+  .painel { overflow-y: auto; min-height: 0; align-self: stretch; }
 }

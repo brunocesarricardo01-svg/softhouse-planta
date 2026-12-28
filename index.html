@@ -6,27 +6,42 @@
 <title>SoftHouse — Planta do escritório</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&amp;family=Inter:wght@400;500;600;700&amp;display=swap">
-<link rel="stylesheet" href="css/style.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@600;700&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 
 <header class="topo">
-  <div>
-    <div class="marca">
-      <div class="sigla" aria-hidden="true"><span></span></div>
-      <h1>SoftHouse</h1>
-    </div>
-    <p>Uma sala fechada para cada setor, átrio com jardim interno no centro e corredor em anel ligando o andar.</p>
+  <div class="marca">
+    <div class="sigla" aria-hidden="true"><span></span></div>
+    <h1>SoftHouse</h1>
+  </div>
+
+  <div class="relogio">
+    <strong id="hora">--:--</strong>
+    <span id="expediente">andar 01</span>
+  </div>
+
+  <div class="placar" id="placar-topo">
+    <div class="conta"><strong id="c-equipe">0</strong><span>na equipe</span></div>
+    <div class="conta"><strong id="c-trabalhando">0</strong><span>trabalhando</span></div>
+    <div class="conta"><strong id="c-sistemas">0</strong><span>no ar</span></div>
   </div>
 
   <div class="meta">
     <button type="button" id="aprovacoes" class="botao-aprovacoes" hidden>
       Aprovações <em id="aprovacoes-conta">0</em>
     </button>
-    <div class="rotulo">Andar 01</div>
-    <strong id="resumo">—</strong>
   </div>
 </header>
+
+<div class="subtitulo">
+  <p>Uma sala fechada para cada setor, átrio com jardim interno no centro e
+  corredor em anel ligando o andar.</p>
+  <strong id="resumo">—</strong>
+</div>
 
 <div class="corpo">
   <section class="cenario" id="cenario">
@@ -51,23 +66,27 @@
   <aside class="painel">
     <nav id="lista" aria-label="Salas do escritório"></nav>
     <div id="detalhe"></div>
+    <footer class="notas">
+      <section>
+        <div class="rotulo">Circulação</div>
+        <p>Cada sala é uma caixa fechada com porta própria; o corredor em anel
+        contorna o átrio e liga as 14 salas sem cruzar área de trabalho.</p>
+      </section>
+      <section>
+        <div class="rotulo">Átrio</div>
+        <p>Jardim interno e lounge circular no centro, com dois pods de reunião
+        angulados e um deck baixo de descanso.</p>
+      </section>
+      <section>
+        <div class="rotulo">Materiais</div>
+        <p>Paredes baixas e claras com um fio verde no topo, divisórias de vidro
+        nas faces internas, piso em marfim quente com ladrilho sutil.</p>
+      </section>
+    </footer>
   </aside>
 </div>
 
-<footer class="notas">
-  <section>
-    <div class="rotulo">Circulação</div>
-    <p>Cada sala é uma caixa fechada com porta própria; o corredor em anel contorna o átrio e liga as 14 salas sem cruzar área de trabalho.</p>
-  </section>
-  <section>
-    <div class="rotulo">Átrio</div>
-    <p>Jardim interno e lounge circular no centro, com dois pods de reunião angulados e um deck baixo de descanso.</p>
-  </section>
-  <section>
-    <div class="rotulo">Materiais</div>
-    <p>Paredes em grafite com topo aparente, divisórias de vidro nas faces internas, piso creme nas salas e cinza na circulação.</p>
-  </section>
-</footer>
+
 
 <script src="js/planta.js"></script>
 <script src="js/sistemas.js"></script>
