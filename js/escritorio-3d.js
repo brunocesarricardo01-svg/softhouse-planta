@@ -55,13 +55,19 @@ const C = {
 
 /* Nomes curtos para os letreiros e as pílulas — "Operações e Sucesso do
    Cliente" não cabe numa placa de parede. */
-const CURTO = {
-  recepcao: 'Recepção', diretoria: 'Diretoria', reuniao: 'Reunião',
-  comercial: 'Comercial', engenharia: 'Engenharia', jardim: 'Jardim',
-  produto: 'Produto', qa: 'Qualidade', governanca: 'Segurança',
-  suporte: 'Operações', treinamento: 'Treinamento', financeiro: 'Financeiro',
-  bpo: 'BPO', squads: 'Squads', copa: 'Lounge'
+/* Os setores trazem o nome curto da própria planta (`curto`), que é a mesma
+   que o 2D lê. Aqui ficam só as áreas comuns, que não têm esse campo — assim
+   não existem dois mapas de nome curto para divergirem com o tempo. */
+const CURTO_COMUM = {
+  recepcao: 'Recepção', reuniao: 'Reunião', jardim: 'Jardim',
+  squads: 'Squads', copa: 'Lounge'
 };
+const salaPorId = {};
+SALAS.forEach(s => { salaPorId[s.id] = s; });
+function curtoDe(id) {
+  const s = salaPorId[id];
+  return (s && s.curto) || CURTO_COMUM[id] || (s && s.nome) || id;
+}
 
 // ----------------------------------------------------------------- ajudantes
 
@@ -160,10 +166,21 @@ function letreiro(texto, largura) {
 }
 
 /** Monitor com a tela acesa, de pé sobre a bancada. */
+/* A moldura do monitor acende quando o agente trabalha, como a tela acende na
+   planta 2D. Materiais novos, nunca os de mat(): aquele guarda por cor, então
+   mexer no material da moldura mexeria em todo objeto preto da cena. */
+const MOLDURA_ACESA = new THREE.MeshStandardMaterial(
+  { color: '#2FBFA6', roughness: .45, emissive: '#0F7D68', emissiveIntensity: .8 });
+const MOLDURA_CONFERINDO = new THREE.MeshStandardMaterial(
+  { color: '#E8A93A', roughness: .45, emissive: '#8A5E05', emissiveIntensity: .8 });
+
 function monitor(semente, apagado) {
   const g = new THREE.Group();
   g.add(por(bloco(.09, .16, .09, .03, mat(C.pretoSec)), 0, .08, 0));
-  g.add(por(bloco(.78, .46, .06, .03, mat(C.preto, .62)), 0, .39, 0));
+  const moldura = bloco(.78, .46, .06, .03, mat(C.preto, .62));
+  g.userData.moldura = moldura;
+  g.userData.molduraFria = moldura.material;
+  g.add(por(moldura, 0, .39, 0));
   const t = new THREE.Mesh(
     new THREE.PlaneGeometry(.68, .38),
     apagado ? new THREE.MeshBasicMaterial({ color: '#15181C' })
@@ -333,7 +350,7 @@ SALAS.forEach(s => {
   if (!s.semParede) {
     g.add(parede('x', r.x, wz(s.y), r.l, s.porta === 'norte', C.parede));
     g.add(parede('z', wx(s.x), r.z, r.p, s.porta === 'oeste', C.paredeInt));
-    const nome = CURTO[s.id] || s.nome;
+    const nome = curtoDe(s.id);
     const larg = Math.min(r.l * .92, .5 * nome.length + .7);
     g.add(por(letreiro(nome, larg), r.x, ALT_PAREDE + .2, wz(s.y) + .02));
   }
@@ -399,14 +416,15 @@ SALAS.forEach(s => {
   (s.estacoes || []).forEach((e, i) => {
     const x = wx(e[0]), z = wz(e[1]);
     const ag = AGENTES[e[2]];
-    g.add(por(monitor(i + s.id.length, !ag), x, .765, z));
+    const mon = monitor(i + s.id.length, !ag);
+    g.add(por(mon, x, .765, z));
     if (ag) {
       const cor = ROUPAS[(e[0] + e[1] * 3) % ROUPAS.length];
       const b = personagem(cor);
       por(b, x + .34, .06, z + .62);
       b.userData.agente = { chave: e[2], nome: ag.nome, sala: s.id, cor: s.cor };
       g.add(b);
-      agentesNaCena.push({ grupo: b, chave: e[2], nome: ag.nome, sala: s.id });
+      agentesNaCena.push({ grupo: b, chave: e[2], nome: ag.nome, sala: s.id, monitor: mon });
     } else {
       g.add(por(cadeira3d(), x, .06, z + .66));
     }
@@ -467,9 +485,49 @@ function escolher(a) {
   escolhido = escolhido === a ? null : a;
   agentesNaCena.forEach(x => x.eti.classList.toggle('ativa', x === escolhido));
   document.getElementById('resumo').textContent = escolhido
-    ? escolhido.nome + ' · ' + (CURTO[escolhido.sala] || escolhido.sala)
+    ? escolhido.nome + ' · ' + curtoDe(escolhido.sala)
     : resumoDoAndar();
 }
+
+/* ------------------------------------------------- quem está trabalhando
+
+   A planta 2D já acende a mesa de quem está pensando. Aqui é a mesma coisa,
+   lendo a mesma rota: a moldura do monitor acende verde enquanto ele pensa e
+   âmbar enquanto a verificação do projeto roda, e a etiqueta dele pulsa.
+
+   Esta página também é servida como vitrine estática, onde /api/mesas não
+   existe. Duas falhas seguidas e ela para de perguntar, sem erro na tela:
+   um andar parado é o que a vitrine tem para mostrar mesmo. */
+let falhasDaSondagem = 0;
+
+function acenderTrabalho(quem) {
+  agentesNaCena.forEach(a => {
+    const estado = quem[a.chave];
+    const u = a.monitor && a.monitor.userData;
+    if (u && u.moldura) {
+      u.moldura.material = estado === 'verificando' ? MOLDURA_CONFERINDO
+                         : estado ? MOLDURA_ACESA
+                         : u.molduraFria;
+    }
+    if (!a.eti) return;
+    if (estado) a.eti.dataset.trabalhando = estado;
+    else a.eti.removeAttribute('data-trabalhando');
+  });
+}
+
+function olharAsMesas() {
+  fetch('api/mesas')
+    .then(r => (r.ok ? r.json() : Promise.reject(r.status)))
+    .then(d => {
+      falhasDaSondagem = 0;
+      acenderTrabalho((d && d.quem) || {});
+    })
+    .catch(() => {
+      if (++falhasDaSondagem >= 2) clearInterval(sondagem);
+    });
+}
+const sondagem = setInterval(olharAsMesas, 4000);
+olharAsMesas();
 
 function resumoDoAndar() {
   return SALAS.length + ' salas · ' + lugares + ' lugares · ' + agentesNaCena.length + ' na equipe';
@@ -487,13 +545,29 @@ function pilula(texto, id, cor, conta) {
     filtro = id;
     barra.querySelectorAll('.filtro').forEach(x => x.classList.toggle('ativo', x === b));
     irPara(id);
+    mostrarFala(id);
   });
   barra.appendChild(b);
+}
+
+/* Daqui se vê o andar; é na planta que se fala. Em vez de duplicar o painel
+   de conversa nesta página, o setor em foco ganha um atalho que abre a
+   conversa dele lá, já aberta. */
+const atalhoFala = document.getElementById('falar');
+function mostrarFala(id) {
+  if (!atalhoFala) return;
+  const s = salaPorId[id];
+  const ehSetor = s && s.grupo === 'setor';
+  atalhoFala.hidden = !ehSetor;
+  if (!ehSetor) return;
+  atalhoFala.textContent = 'Falar com a ' + curtoDe(id) + ' →';
+  atalhoFala.href = 'index.html#' + id;
+  atalhoFala.style.setProperty('--cor', s.cor);
 }
 pilula('Tudo', null, null, '');
 SALAS.forEach(s => {
   const n = (s.estacoes || []).filter(e => AGENTES[e[2]]).length;
-  if (n) pilula(CURTO[s.id] || s.nome, s.id, s.cor, n);
+  if (n) pilula(curtoDe(s.id), s.id, s.cor, n);
 });
 
 // ---- a câmera indo até a sala escolhida

@@ -200,3 +200,35 @@ a.pedido { text-decoration: none; display: inline-block; }
   .cartao-titulo h1 { font-size: 27px; }
   .cena { height: 430px; }
 }
+
+
+/* O atalho para a conversa: daqui se vê o andar, na planta é que se fala. */
+.falar {
+  display: flex;
+  width: fit-content;
+  margin: 0 auto 10px;
+  align-items: center;
+  padding: 8px 15px;
+  border-radius: 999px;
+  border: 1px solid var(--cor, #006B5E);
+  background: rgba(255, 253, 249, .95);
+  color: var(--cor, #006B5E);
+  font: 600 12.5px/1 var(--fonte, system-ui, sans-serif);
+  text-decoration: none;
+  box-shadow: 0 2px 10px rgba(16, 42, 43, .18);
+}
+.falar:hover { background: var(--cor, #006B5E); color: #FFFDF9; }
+.falar[hidden] { display: none; }
+
+
+/* a etiqueta de quem está trabalhando pulsa, como a mesa acende na planta */
+.eti[data-trabalhando] { animation: eti-acesa 1.6s ease-in-out infinite; }
+.eti[data-trabalhando="verificando"] { animation-name: eti-conferindo; }
+@keyframes eti-acesa      { 0%,100% { box-shadow: 0 0 0 0 rgba(47,191,166,0); }
+                            50%     { box-shadow: 0 0 0 4px rgba(47,191,166,.45); } }
+@keyframes eti-conferindo { 0%,100% { box-shadow: 0 0 0 0 rgba(232,169,58,0); }
+                            50%     { box-shadow: 0 0 0 4px rgba(232,169,58,.5); } }
+@media (prefers-reduced-motion: reduce) {
+  .eti[data-trabalhando] { animation: none; box-shadow: 0 0 0 3px rgba(47,191,166,.45); }
+  .eti[data-trabalhando="verificando"] { box-shadow: 0 0 0 3px rgba(232,169,58,.5); }
+}

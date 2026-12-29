@@ -201,7 +201,8 @@ function setor(def) {
   var x = colX(def.col), y = linY(def.lin);
   var m = fileirasDeTrabalho(x, y, def.assentos);
   return {
-    id: def.id, nome: def.nome, grupo: 'setor', cor: def.cor,
+    id: def.id, nome: def.nome, curto: def.curto || def.nome,
+    grupo: 'setor', cor: def.cor,
     x: x, y: y, w: GRADE.w, h: GRADE.h,
     porta: def.porta, placaAltura: def.placaAltura || 64,
     tapete: [x + 22, y + 52, 206, 112], tapeteCor: def.tapeteCor,
@@ -235,7 +236,7 @@ const SALAS = [
     plantas: [[_rec + 222, _recY + 32], [_rec + 26, _recY + 186], [_rec + 222, _recY + 186]]
   },
   {
-    id: 'diretoria', nome: 'Diretoria', grupo: 'setor', cor: '#B08A4A',
+    id: 'diretoria', nome: 'Diretoria', curto: 'Diretoria', grupo: 'setor', cor: '#B08A4A',
     x: _dir, y: _dirY, w: GRADE.w, h: GRADE.h, porta: 'sul',
     tapete: [_dir + 32, _dirY + 86, 186, 84], tapeteCor: '#E3DAC4',
     mesas: [
@@ -264,14 +265,14 @@ const SALAS = [
     plantas: [[_reu + 224, _reuY + 32], [_reu + 26, _reuY + 186]]
   },
   setor({
-    id: 'comercial', nome: 'Comercial e Marketing', cor: '#C98B3F',
+    id: 'comercial', nome: 'Comercial e Marketing', curto: 'Comercial', cor: '#C98B3F',
     col: 3, lin: 0, porta: 'oeste', tapeteCor: '#E0D6C2',
     assentos: ['qualificador', 'propostas', 'marketing', 0, 0, 0]
   }),
 
   /* ---- fileira 1: as duas pontas, com o jardim no meio ---- */
   setor({
-    id: 'engenharia', nome: 'Engenharia', cor: '#2F6B5E',
+    id: 'engenharia', nome: 'Engenharia', curto: 'Engenharia', cor: '#2F6B5E',
     col: 0, lin: 1, porta: 'leste', tapeteCor: '#CFDAD4',
     assentos: ['dev-apps', 'dev-sistemas', 'integracoes', 'devops', 0, 0]
   }),
@@ -309,41 +310,41 @@ const SALAS = [
     ]
   },
   setor({
-    id: 'produto', nome: 'Produto e Descoberta', cor: '#B5664F',
+    id: 'produto', nome: 'Produto e Descoberta', curto: 'Produto', cor: '#B5664F',
     col: 3, lin: 1, porta: 'oeste', tapeteCor: '#E6DCC8',
     assentos: ['descoberta', 'processos', 0, 0, 0, 0]
   }),
 
   /* ---- fileira 2 ---- */
   setor({
-    id: 'qa', nome: 'Qualidade e Avaliação', cor: '#6B7FA0',
+    id: 'qa', nome: 'Qualidade e Avaliação', curto: 'Qualidade', cor: '#6B7FA0',
     col: 0, lin: 2, porta: 'leste', tapeteCor: '#D6DFD9',
     assentos: ['avaliador', 'red-team', 0, 0, 0, 0]
   }),
   setor({
-    id: 'governanca', nome: 'Segurança e Governança', cor: '#4A7C52',
+    id: 'governanca', nome: 'Segurança e Governança', curto: 'Segurança', cor: '#4A7C52',
     col: 1, lin: 2, porta: 'norte', tapeteCor: '#DDE4DC',
     assentos: ['governanca', 'seguranca', 0, 0, 0, 0]
   }),
   setor({
-    id: 'suporte', nome: 'Operações e Sucesso do Cliente', cor: '#3F7A8C',
+    id: 'suporte', nome: 'Operações e Sucesso do Cliente', curto: 'Operações', cor: '#3F7A8C',
     col: 2, lin: 2, porta: 'norte', placaAltura: 76, tapeteCor: '#CFDAD4',
     assentos: ['suporte', 'customer-success', 0, 0, 0, 0]
   }),
   setor({
-    id: 'treinamento', nome: 'Treinamento e Evolução', cor: '#6E7A74',
+    id: 'treinamento', nome: 'Treinamento e Evolução', curto: 'Treinamento', cor: '#6E7A74',
     col: 3, lin: 2, porta: 'oeste', tapeteCor: '#E0D6C2',
     assentos: [0, 0, 0, 0, 0, 0]
   }),
 
   /* ---- fileira 3: o fundo do andar ---- */
   setor({
-    id: 'financeiro', nome: 'Financeiro e Pessoas', cor: '#5A8468',
+    id: 'financeiro', nome: 'Financeiro e Pessoas', curto: 'Financeiro', cor: '#5A8468',
     col: 0, lin: 3, porta: 'leste', tapeteCor: '#E3DAC4',
     assentos: ['financeiro', 'pessoas', 0, 0, 0, 0]
   }),
   setor({
-    id: 'bpo', nome: 'BPO', cor: '#7F9452',
+    id: 'bpo', nome: 'BPO', curto: 'BPO', cor: '#7F9452',
     col: 1, lin: 3, porta: 'norte', tapeteCor: '#DDE4DC',
     assentos: ['operador-bpo', 'supervisor-bpo', 0, 0, 0, 0]
   }),

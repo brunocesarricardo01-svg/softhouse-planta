@@ -317,6 +317,7 @@
   function selecionar(id) {
     selecionada = selecionada === id ? null : id;
     marcar(selecionada);
+    marcarBarra();
     mostrarDetalhe();
   }
 
@@ -587,7 +588,7 @@
 
   function abrirSistema(s) {
     if (!s) return;
-    fecharMesa();
+    fecharMesa(); fecharSino(); fecharReuniao();
     if (s.embutir === false) { window.open(s.url, '_blank', 'noopener'); return; }
     var alvo = s.urlEmbutida || s.url;
     if (!alvo) return;
@@ -680,6 +681,7 @@
   function abrirMesa(chave, cor) {
     var ag = AGENTES[chave];
     if (!ag) return;
+    fecharSino(); fecharReuniao();
     var voltarPara = document.activeElement;
     fecharSistema();
     fecharMesa();
@@ -847,6 +849,83 @@
     campo.focus();
   }
 
+  /* ------------------------------------------------ ler o que o agente escreve
+
+     O agente escreve em markdown: **negrito**, listas, `código`, blocos. Em
+     texto puro isso vira um amontoado de asteriscos e hifens — e é justamente
+     o texto que você lê para decidir se aprova. Então aqui ele é lido.
+
+     Só o que o agente de fato usa, e tudo montado em nós: o texto vem de um
+     modelo, e passá-lo por innerHTML deixaria o que ele escreve virar
+     marcação nesta página. */
+
+  /** pedaços inline de uma linha: **negrito** e `código` */
+  function inline(onde, texto) {
+    String(texto == null ? '' : texto)
+      .split(/(\*\*[^*\n]+\*\*|`[^`\n]+`)/)
+      .forEach(function (p) {
+        if (!p) return;
+        if (p.length > 4 && p.slice(0, 2) === '**' && p.slice(-2) === '**') {
+          novo('strong', null, null, onde).textContent = p.slice(2, -2);
+        } else if (p.length > 2 && p[0] === '`' && p.slice(-1) === '`') {
+          novo('code', null, null, onde).textContent = p.slice(1, -1);
+        } else {
+          onde.appendChild(document.createTextNode(p));
+        }
+      });
+  }
+
+  function escrita(onde, texto) {
+    var linhas = String(texto == null ? '' : texto).split('\n');
+    var i = 0, lista = null, paragrafo = null;
+
+    function fechar() { lista = null; paragrafo = null; }
+
+    while (i < linhas.length) {
+      var l = linhas[i];
+
+      if (/^\s*```/.test(l)) {                      // bloco de código
+        fechar();
+        var dentro = [];
+        i++;
+        while (i < linhas.length && !/^\s*```/.test(linhas[i])) dentro.push(linhas[i++]);
+        i++;
+        novo('code', null, null, novo('pre', 'bloco-codigo', null, onde))
+          .textContent = dentro.join('\n');
+        continue;
+      }
+
+      if (!l.trim()) { fechar(); i++; continue; }   // linha em branco separa
+
+      var cab = l.match(/^\s*#{1,4}\s+(.*)$/);
+      if (cab) {
+        fechar();
+        inline(novo('p', 'escrita-titulo', null, onde), cab[1]);
+        i++;
+        continue;
+      }
+
+      var item = l.match(/^\s*(?:[-*•]|\d+[.)])\s+(.*)$/);
+      if (item) {
+        var ordenada = /^\s*\d/.test(l);
+        if (!lista || lista.ordenada !== ordenada) {
+          lista = { no: novo(ordenada ? 'ol' : 'ul', 'escrita-lista', null, onde),
+                    ordenada: ordenada };
+        }
+        inline(novo('li', null, null, lista.no), item[1]);
+        paragrafo = null;
+        i++;
+        continue;
+      }
+
+      lista = null;
+      if (!paragrafo) paragrafo = novo('p', null, null, onde);
+      else paragrafo.appendChild(document.createTextNode(' '));
+      inline(paragrafo, l);
+      i++;
+    }
+  }
+
   function escreverLinha(fita, l) {
     if (l.tipo === 'fim') return;
     var d = novo('div', 'fala de-' + l.quem + ' ' + l.tipo, null, fita);
@@ -857,7 +936,8 @@
       d.textContent = l.texto;
     } else {
       if (l.quem === 'voce') novo('span', 'rotulo', null, d).textContent = 'você';
-      novo('p', null, null, d).textContent = l.texto;
+      if (l.quem === 'voce') novo('p', null, null, d).textContent = l.texto;
+      else escrita(novo('div', 'escrita', null, d), l.texto);
     }
   }
 
@@ -922,8 +1002,49 @@
       (chaves.length === 1 ? ' agente' : ' agentes') + ', cada um na sua mesa.';
   }
 
+  /* O que esta sala está construindo, no alto da conversa.
+
+     O painel embutido já existia — abrirSistema() põe o projeto numa moldura
+     dentro do escritório — mas só se chegava nele pela ficha de um agente.
+     Falar com a Engenharia e ver o que a Engenharia está fazendo eram dois
+     caminhos separados; agora é o mesmo. */
+  function blocoProjetos(onde, chaves) {
+    var vistos = {}, projetos = [];
+    chaves.forEach(function (k) {
+      var sis = SISTEMAS.porId(k);
+      if (!sis || !sis.nome || vistos[sis.nome]) return;
+      vistos[sis.nome] = 1;
+      projetos.push(sis);
+    });
+    if (!projetos.length) return;
+
+    var faixa = novo('div', 'recado-obra', null, onde);
+    novo('span', 'recado-obra-rotulo', null, faixa).textContent = 'Em obra';
+    projetos.forEach(function (sis) {
+      /* Sem endereço não há o que embutir: o agente tem a pasta do projeto,
+         mas ninguém disse ao escritório em que porta ele sobe. Mostrar o
+         projeto apagado e dizer isso é melhor do que não mostrar nada, que
+         pareceria defeito da tela. */
+      var temOnde = !!(sis.urlEmbutida || sis.url);
+      var b = novo('button', 'obra' + (temOnde ? '' : ' sem-porta'), null, faixa);
+      b.type = 'button';
+      novo('span', 'luz', null, b).dataset.estado = sis.estado;
+      novo('strong', null, null, b).textContent = sis.nome;
+      novo('span', null, null, b).textContent = temOnde ? 'ver' : 'sem endereço';
+      b.title = temOnde
+        ? 'Abrir ' + sis.nome + ' aqui dentro, sem sair do escritório'
+        : 'Este projeto não tem endereço no registro. Abra a mesa do agente ' +
+          'para dizer em que porta ele sobe.';
+      b.addEventListener('click', function () {
+        if (!temOnde) { abrirMesa(chaves[0]); return; }
+        fecharRecado();
+        abrirSistema(sis);
+      });
+    });
+  }
+
   function abrirRecado(sala) {
-    fecharSistema(); fecharMesa(); fecharAprovacoes(); fecharRecado();
+    fecharSistema(); fecharMesa(); fecharAprovacoes(); fecharRecado(); fecharSino(); fecharReuniao();
     focoAnterior = document.activeElement;
 
     var chaves = agentesDaSala(sala);
@@ -939,6 +1060,8 @@
     conta.textContent = chaves.length + (chaves.length === 1 ? ' agente' : ' agentes');
     var acoesTopo = novo('div', 'monitorao-acoes', null, topo);
     botao(acoesTopo, 'Fechar', 'acao').addEventListener('click', fecharRecado);
+
+    blocoProjetos(no, chaves);
 
     var lista = novo('div', 'recado-lista', null, no);
     var pe = novo('form', 'mesao-pe', null, no);
@@ -1072,6 +1195,408 @@
     if (ev.key === 'Escape') { ev.stopPropagation(); fecharRecado(); }
   }
 
+  /* ------------------------------------------------- a reunião do andar
+
+     Falar com o andar inteiro não é mandar o mesmo recado para vinte e duas
+     pessoas: é uma reunião. Cada agente olha a parte do projeto que é dele,
+     traz um fato e diz do que precisa de outro; no fim, um briefing junta
+     tudo num plano de um minuto. É o desenho do escritório do GFI.
+
+     Fica na ficha da sala de reunião, que é onde uma reunião acontece. */
+
+  var reuniaoAberta = null;    // { no, relogio }
+
+  /** todo mundo sentado no andar que é agente — a sua cadeira não entra */
+  function agentesDoAndar() {
+    var vistos = {}, fora = [];
+    SALAS.forEach(function (s) {
+      (s.estacoes || []).forEach(function (e) {
+        var k = e[2], ag = AGENTES[k];
+        if (!k || !ag || vistos[k] || ag.classe === 'humano') return;
+        vistos[k] = 1;
+        fora.push({ chave: k, nome: ag.nome, papel: ag.faz || s.nome,
+                    sala: s.nome, classe: ag.classe });
+      });
+    });
+    return fora;
+  }
+
+  function blocoReuniao(onde, sala) {
+    if (sala.id !== 'reuniao' || !SISTEMAS.temApi()) return;
+    var equipe = agentesDoAndar();
+    var acoes = novo('div', 'acoes', null, onde);
+    botao(acoes, 'Reunir o andar', 'acao principal')
+      .addEventListener('click', abrirReuniao);
+    novo('p', 'dica-detalhe', null, onde).textContent =
+      'Os ' + equipe.length + ' agentes do andar olham a própria parte do projeto e ' +
+      'trazem um fato cada um. No fim sai um briefing. Cada fala é uma chamada ao ' +
+      'Claude e consome a sua cota.';
+  }
+
+  function fecharReuniao() {
+    if (!reuniaoAberta) return;
+    clearInterval(reuniaoAberta.relogio);
+    reuniaoAberta.no.remove();
+    reuniaoAberta = null;
+    document.removeEventListener('keydown', aoTeclarNaReuniao);
+    if (focoAnterior && focoAnterior.focus) focoAnterior.focus();
+    focoAnterior = null;
+  }
+
+  function aoTeclarNaReuniao(ev) {
+    if (ev.key === 'Escape') { ev.stopPropagation(); fecharReuniao(); }
+  }
+
+  function abrirReuniao() {
+    fecharSistema(); fecharMesa(); fecharAprovacoes(); fecharRecado(); fecharSino();
+    fecharReuniao();
+    focoAnterior = document.activeElement;
+
+    var equipe = agentesDoAndar();
+    var no = novo('div', 'mesao reuniao', null, cenario);
+    no.setAttribute('role', 'dialog');
+    no.setAttribute('aria-modal', 'true');
+    no.setAttribute('aria-label', 'Reunião do andar');
+
+    var topo = novo('div', 'mesao-topo', null, no);
+    novo('div', 'ponto', { background: '#3E6E78' }, topo);
+    novo('strong', null, null, topo).textContent = 'Reunião do andar';
+    var situacao = novo('span', 'endereco', null, topo);
+    var acoesTopo = novo('div', 'monitorao-acoes', null, topo);
+    var pararBotao = botao(acoesTopo, 'Encerrar', 'acao fraca');
+    pararBotao.hidden = true;
+    botao(acoesTopo, 'Fechar', 'acao').addEventListener('click', fecharReuniao);
+
+    var corpo = novo('div', 'reu-corpo', null, no);
+
+    /* ---- a pauta ---- */
+    var abertura = novo('div', 'reu-abertura', null, corpo);
+    novo('label', 'reu-rotulo', null, abertura).textContent = 'Pauta';
+    var pauta = novo('textarea', 'mesao-campo', null, abertura);
+    pauta.rows = 2;
+    pauta.placeholder = 'O que esta reunião precisa resolver?';
+    var opcoes = novo('div', 'reu-opcoes', null, abertura);
+    var segundaRot = novo('label', 'sino-chave', null, opcoes);
+    var segunda = novo('input', null, null, segundaRot);
+    segunda.type = 'checkbox';
+    novo('span', null, null, segundaRot).textContent =
+      'segunda rodada (cada um lê os outros e reage — dobra a cota)';
+    var comecar = botao(opcoes, 'Reunir os ' + equipe.length, 'acao principal');
+    var aviso = novo('p', 'reu-aviso', null, abertura);
+    /* Uma reunião de 21 agentes são 22 chamadas ao Claude. No teste, duas
+       chamadas custaram US$ 0,80 — a conta inteira passa de oito dólares.
+       Isso se diz ANTES do clique, não depois da fatura. */
+    aviso.textContent =
+      'São ' + (equipe.length + 1) + ' chamadas ao Claude (uma por agente, mais o briefing), ' +
+      'na sua cota — perto de US$ ' + (equipe.length * 0.4).toFixed(0) + ' pelo que medi. ' +
+      'Nenhum agente altera arquivo na reunião: é conversa, não obra.';
+
+    var lista = novo('div', 'reu-falas', null, corpo);
+    var briefing = novo('div', 'reu-briefing', null, corpo);
+    briefing.hidden = true;
+
+    reuniaoAberta = { no: no, relogio: null };
+    document.addEventListener('keydown', aoTeclarNaReuniao);
+
+    comecar.addEventListener('click', function () {
+      comecar.disabled = true;
+      comecar.textContent = 'começando…';
+      fetch('api/reuniao', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ equipe: equipe, pauta: pauta.value,
+                               rodada2: segunda.checked })
+      }).then(function (r) { return r.json(); })
+        .then(function (d) {
+          if (!reuniaoAberta) return;
+          if (!d || !d.ok) {
+            comecar.disabled = false;
+            comecar.textContent = 'Reunir os ' + equipe.length;
+            aviso.textContent = (d && d.motivo) || 'não consegui começar a reunião';
+            if (d && d.fora && d.fora.length) {
+              aviso.textContent += ' — ' + d.fora.map(function (f) {
+                return f.nome + ' (' + f.motivo + ')'; }).join('; ');
+            }
+            return;
+          }
+          abertura.hidden = true;
+          pararBotao.hidden = false;
+          olhar();
+        })
+        .catch(function () {
+          if (!reuniaoAberta) return;
+          comecar.disabled = false;
+          comecar.textContent = 'Reunir os ' + equipe.length;
+          aviso.textContent = 'o escritório não respondeu';
+        });
+    });
+
+    pararBotao.addEventListener('click', function () {
+      pararBotao.disabled = true;
+      pararBotao.textContent = 'encerrando…';
+      fetch('api/reuniao/parar', { method: 'POST' });
+    });
+
+    /* ---- acompanhar ---- */
+    function pintar(r) {
+      var gasto = r.custo ? ' · US$ ' + r.custo.toFixed(2) : '';
+      situacao.textContent = (r.rodando
+        ? r.fase + ' · ' + r.falas.length + ' de ' + r.participantes.length
+        : (r.fase === 'parada' ? 'ninguém reunido' : r.fase)) + gasto;
+      pararBotao.hidden = !r.rodando;
+
+      lista.innerHTML = '';
+      var ditas = {};
+      r.falas.forEach(function (f) { ditas[f.quem] = f; });
+      r.participantes.forEach(function (p) {
+        var f = ditas[p.nome];
+        var li = novo('div', 'reu-fala', null, lista);
+        li.dataset.estado = f ? (f.erro ? 'erro' : 'falou') : (r.rodando ? 'esperando' : 'calou');
+        var cab = novo('div', 'reu-fala-topo', null, li);
+        novo('strong', null, null, cab).textContent = p.nome;
+        novo('span', 'reu-papel', null, cab).textContent = p.sala || '';
+        novo('span', 'reu-estado', null, cab).textContent =
+          f ? (f.erro ? 'não conseguiu falar' : 'falou')
+            : (r.rodando ? 'esperando a vez' : 'não falou');
+        if (f && f.texto) escrita(novo('div', 'reu-texto escrita', null, li), f.texto);
+        if (f && f.erro)  novo('p', 'reu-erro', null, li).textContent = f.erro;
+      });
+
+      if (r.foraDaMesa && r.foraDaMesa.length) {
+        var f2 = novo('div', 'reu-fora', null, lista);
+        novo('strong', null, null, f2).textContent = 'Fora da mesa';
+        r.foraDaMesa.forEach(function (x) {
+          novo('span', null, null, f2).textContent = x.nome + ' — ' + x.motivo;
+        });
+      }
+
+      if (r.briefing) {
+        briefing.hidden = false;
+        briefing.innerHTML = '';
+        novo('h3', null, null, briefing).textContent = 'Briefing';
+        escrita(novo('div', 'reu-briefing-texto escrita', null, briefing), r.briefing);
+      }
+    }
+
+    function olhar() {
+      clearInterval(reuniaoAberta.relogio);
+      reuniaoAberta.relogio = setInterval(function () {
+        if (!reuniaoAberta) return;
+        fetch('api/reuniao').then(function (x) { return x.json(); })
+          .then(function (d) {
+            if (!reuniaoAberta || !d || !d.ok) return;
+            pintar(d.reuniao);
+            if (!d.reuniao.rodando && d.reuniao.fase !== 'parada') {
+              clearInterval(reuniaoAberta.relogio);
+            }
+          }).catch(function () { /* o escritório pode estar ocupado */ });
+      }, 3000);
+    }
+
+    /* se já houver uma reunião acontecendo, entra nela em vez de abrir outra */
+    fetch('api/reuniao').then(function (x) { return x.json(); })
+      .then(function (d) {
+        if (!reuniaoAberta || !d || !d.ok) return;
+        if (d.reuniao.rodando || d.reuniao.fase === 'encerrada') {
+          abertura.hidden = true;
+          pintar(d.reuniao);
+          if (d.reuniao.rodando) olhar();
+        }
+      }).catch(function () { /* sem servidor a abertura fica como está */ });
+  }
+
+  /* ----------------------------------------------------------- o sino
+
+     De nada adianta um agente entregar às três da tarde se você só descobre
+     à noite, ao reabrir a mesa. O sino é por onde o escritório te procura:
+     notificação no celular (app ntfy) ou mensagem no seu próprio WhatsApp.
+
+     O texto do aviso sai por servidor de terceiro, e o que estes agentes
+     escrevem é o código do seu projeto. Por isso o aviso leva só quem e o
+     quê. A resposta fica na mesa, que é local. */
+
+  var sinoAberto = null;
+
+  function fecharSino() {
+    if (!sinoAberto) return;
+    sinoAberto.no.remove();
+    sinoAberto = null;
+    document.removeEventListener('keydown', aoTeclarNoSino);
+    if (focoAnterior && focoAnterior.focus) focoAnterior.focus();
+    focoAnterior = null;
+  }
+
+  function aoTeclarNoSino(ev) {
+    if (ev.key === 'Escape') { ev.stopPropagation(); fecharSino(); }
+  }
+
+  /** uma linha de "ligar/desligar" com explicação embaixo */
+  function chave(pai, texto, marcado) {
+    var rot = novo('label', 'sino-chave', null, pai);
+    var cx = novo('input', null, null, rot);
+    cx.type = 'checkbox';
+    cx.checked = !!marcado;
+    novo('span', null, null, rot).textContent = texto;
+    return cx;
+  }
+
+  function abrirSino() {
+    fecharSistema(); fecharMesa(); fecharAprovacoes(); fecharRecado(); fecharSino(); fecharReuniao();
+    focoAnterior = document.activeElement;
+
+    var no = novo('div', 'mesao sino', null, cenario);
+    no.setAttribute('role', 'dialog');
+    no.setAttribute('aria-modal', 'true');
+    no.setAttribute('aria-label', 'Avisos no celular');
+
+    var topo = novo('div', 'mesao-topo', null, no);
+    novo('strong', null, null, topo).textContent = 'Avisos no celular';
+    novo('span', 'endereco', null, topo).textContent = 'o escritório te chama';
+    var acoesTopo = novo('div', 'monitorao-acoes', null, topo);
+    botao(acoesTopo, 'Fechar', 'acao').addEventListener('click', fecharSino);
+
+    var corpo = novo('div', 'sino-corpo', null, no);
+    novo('p', 'sino-nota', null, corpo).textContent =
+      'O aviso sai por servidor de terceiro, então leva só quem e o quê — ' +
+      '"o Dev de Apps entregou". O que o agente escreveu fica na mesa, que é sua e local.';
+
+    sinoAberto = { no: no };
+    document.addEventListener('keydown', aoTeclarNoSino);
+
+    AVISOS.ler().then(function (a) {
+      if (!sinoAberto || !a || !a.ok) {
+        if (sinoAberto) novo('p', 'sino-nota', null, corpo).textContent =
+          'não consegui ler a configuração do sino';
+        return;
+      }
+
+      /* ---- ntfy ---- */
+      var b1 = novo('div', 'sino-bloco', null, corpo);
+      novo('h3', null, null, b1).textContent = 'Notificação no celular (ntfy)';
+      var passos = novo('ol', 'sino-passos', null, b1);
+      novo('li', null, null, passos).textContent =
+        'Instale o app ntfy — Play Store ou App Store, gratuito.';
+      var li2 = novo('li', null, null, passos);
+      li2.appendChild(document.createTextNode('No app, toque em + e assine o tópico: '));
+      var top = novo('code', 'sino-topico', null, li2);
+      top.textContent = a.ntfy.topico;
+      novo('li', null, null, passos).textContent = 'Ligue abaixo e clique em Testar agora.';
+      novo('p', 'sino-nota', null, b1).textContent =
+        'O tópico é um nome aleatório de propósito: no ntfy, quem souber o nome consegue ler.';
+      var cxNtfy = chave(b1, 'Mandar para o celular', a.ntfy.ativo);
+
+      /* ---- WhatsApp ---- */
+      var b2 = novo('div', 'sino-bloco', null, corpo);
+      novo('h3', null, null, b2).textContent = 'No seu WhatsApp (opcional)';
+      novo('p', 'sino-nota', null, b2).textContent =
+        'Pelo CallMeBot, gratuito. Do seu celular, mande "I allow callmebot to send me ' +
+        'messages" para o número que aparece em callmebot.com/blog/free-api-whatsapp-messages. ' +
+        'Ele responde com uma apikey — cole aqui. A mensagem chega do número deles, só para você.';
+      var linha = novo('div', 'sino-linha', null, b2);
+      var fone = novo('input', 'sino-campo', null, linha);
+      fone.placeholder = 'seu número com DDD, ex. 65999999999';
+      fone.value = a.whatsapp.fone || '';
+      var key = novo('input', 'sino-campo', null, linha);
+      key.type = 'password';
+      key.placeholder = a.whatsapp.temChave ? 'apikey já guardada' : 'apikey';
+      var cxWa = chave(b2, 'Mandar para o meu WhatsApp', a.whatsapp.ativo);
+
+      /* ---- quando chamar ---- */
+      var b3 = novo('div', 'sino-bloco', null, corpo);
+      novo('h3', null, null, b3).textContent = 'Quando me chamar';
+      var cxEnt = chave(b3, 'Quando um agente entrega', a.quando.entrega);
+      var cxErr = chave(b3, 'Quando a verificação de um projeto reprova', a.quando.erro);
+      var cxReu = chave(b3, 'Quando a reunião do andar termina', a.quando.reuniao);
+
+      /* ---- resumo da manhã ---- */
+      var b4 = novo('div', 'sino-bloco', null, corpo);
+      novo('h3', null, null, b4).textContent = 'Resumo da manhã';
+      var cxRes = chave(b4, 'Todo dia, se houver o que dizer', a.resumo.ativo);
+      var linhaH = novo('div', 'sino-linha', null, b4);
+      novo('span', 'sino-nota', null, linhaH).textContent = 'às';
+      var hora = novo('input', 'sino-hora', null, linhaH);
+      hora.type = 'number'; hora.min = 0; hora.max = 23;
+      hora.value = a.resumo.hora;
+      novo('span', 'sino-nota', null, linhaH).textContent = 'h';
+
+      /* ---- ações ---- */
+      var acoes = novo('div', 'sino-acoes', null, corpo);
+      var salvar = botao(acoes, 'Salvar', 'acao principal');
+      var testar = botao(acoes, 'Testar agora', 'acao');
+      var previa = botao(acoes, 'Ver o resumo de hoje', 'acao fraca');
+      var recado = novo('p', 'sino-recado', null, corpo);
+
+      function juntar() {
+        var c = {
+          ntfy: { ativo: cxNtfy.checked },
+          whatsapp: { ativo: cxWa.checked, fone: fone.value },
+          quando: { entrega: cxEnt.checked, erro: cxErr.checked, reuniao: cxReu.checked },
+          resumo: { ativo: cxRes.checked, hora: hora.value }
+        };
+        if (key.value) c.whatsapp.apikey = key.value;
+        return c;
+      }
+
+      salvar.addEventListener('click', function () {
+        recado.textContent = 'salvando…';
+        AVISOS.salvar(juntar()).then(function (d) {
+          if (!sinoAberto) return;
+          recado.textContent = d && d.ok ? 'Salvo.' : 'não consegui salvar';
+          if (d && d.ok) { key.value = ''; key.placeholder = 'apikey já guardada'; }
+          pintarSino();
+        });
+      });
+
+      testar.addEventListener('click', function () {
+        recado.textContent = 'mandando…';
+        AVISOS.salvar(juntar()).then(function () { return AVISOS.testar(); })
+          .then(function (d) {
+            if (!sinoAberto) return;
+            if (!d || !d.ok) { recado.textContent = 'não consegui mandar'; return; }
+            var partes = Object.keys(d.res || {}).map(function (k) {
+              return (k === 'ntfy' ? 'celular' : 'WhatsApp') + ': ' +
+                     (d.res[k] === 'ok' ? 'enviado' : d.res[k]);
+            });
+            recado.textContent = partes.length
+              ? partes.join(' · ') + '. Confira o celular.'
+              : 'nada ligado para testar';
+            pintarSino();
+          });
+      });
+
+      previa.addEventListener('click', function () {
+        recado.textContent = 'vendo…';
+        AVISOS.resumo().then(function (d) {
+          if (!sinoAberto) return;
+          recado.textContent = d && d.ok && d.linhas.length
+            ? d.linhas.join(' ')
+            : 'Hoje não há nada a dizer — o resumo não seria enviado.';
+        });
+      });
+
+      /* ---- o que já foi mandado ---- */
+      if ((a.historico || []).length) {
+        var b5 = novo('div', 'sino-bloco', null, corpo);
+        novo('h3', null, null, b5).textContent = 'Últimos avisos';
+        a.historico.slice(0, 6).forEach(function (h) {
+          var li = novo('div', 'sino-historico', null, b5);
+          novo('strong', null, null, li).textContent = h.titulo;
+          novo('span', 'sino-quando', null, li).textContent =
+            new Date(h.quando).toLocaleString('pt-BR');
+          novo('span', 'sino-texto', null, li).textContent = h.texto;
+        });
+      }
+    });
+  }
+
+  /** o sino só aparece com escritório atrás, e muda de cara quando está ligado */
+  function pintarSino() {
+    var b = document.getElementById('sino');
+    if (!b) return;
+    b.hidden = !SISTEMAS.temApi();
+    b.classList.toggle('aceso', AVISOS.estaLigado());
+  }
+
   /* ------------------------------------------------- a fila de aprovações
 
      Toda entrega de agente passa pela fila. A classe de autonomia dele
@@ -1103,7 +1628,7 @@
   }
 
   function abrirAprovacoes() {
-    fecharSistema(); fecharMesa(); fecharRecado(); fecharAprovacoes();
+    fecharSistema(); fecharMesa(); fecharRecado(); fecharAprovacoes(); fecharSino(); fecharReuniao();
     focoAnterior = document.activeElement;
 
     var no = novo('div', 'mesao fila', null, cenario);
@@ -1232,7 +1757,7 @@
     novo('time', 'apr-quando', null, cab).textContent = quando(e.em);
 
     novo('p', 'entrega-comando', null, c).textContent = e.comando;
-    novo('p', 'entrega-resposta', null, c).textContent = e.resposta;
+    escrita(novo('div', 'entrega-resposta escrita', null, c), e.resposta);
 
     if (e.ferramentas && e.ferramentas.length) {
       var det = novo('details', 'entrega-ferramentas', null, c);
@@ -1328,7 +1853,17 @@
     pintarPlacar();
   }
 
+  /* O sino só sabe se está ligado depois de perguntar, e só adianta perguntar
+     depois que a API responde — que é mais tarde que o carregamento da página.
+     Por isso ele pega carona no mesmo pulso do botão de aprovações. */
+  var sinoLido = false;
   function marcarPendentes() {
+    if (!sinoLido && SISTEMAS.temApi()) {
+      sinoLido = true;
+      AVISOS.ler().then(pintarSino);
+      montarBarra();            // agora a barra sabe que há conversa para abrir
+    }
+    pintarSino();
     var total = APROVACOES.quantasEsperam();
     botaoAprovacoes.hidden = !SISTEMAS.temApi();
     contaAprovacoes.textContent = total;
@@ -1337,6 +1872,7 @@
       var n = APROVACOES.quantasEsperam(b.dataset.agente);
       if (n) b.dataset.aval = n; else b.removeAttribute('data-aval');
     });
+    pintarBarraViva(acesas);
   }
 
   /** o que esse agente aprendeu com as suas decisões */
@@ -1414,6 +1950,7 @@
     ]);
     listarAgentes(detalhe, (s.estacoes || []).map(function (x) { return x[2]; }), 'Quem senta aqui', s.cor, s.nome);
     blocoRecado(detalhe, s);
+    blocoReuniao(detalhe, s);
   }
 
   /** Lista de agentes clicáveis; cada um abre a própria ficha. */
@@ -1427,6 +1964,107 @@
       b.type = 'button';
       b.textContent = AGENTES[k].nome;
       b.addEventListener('click', function () { fichaAgente(k, cor, acima); });
+    });
+  }
+
+  /* ------------------------------------------- a barra dos departamentos
+
+     Um cartão por setor, no alto da página: o nome, quantos sentam ali, e os
+     bonecos de quem senta. Clicar no nome abre a conversa com a sala; clicar
+     num boneco abre a mesa daquele agente. É a faixa de setores do GFI, com
+     a gente desta casa.
+
+     Os bonecos são os MESMOS da planta: a cor da pele e da roupa saem das
+     coordenadas da estação, como em pessoa(), então quem você vê no cartão é
+     quem você vê sentado lá dentro. */
+
+  var barra = document.getElementById('departamentos');
+
+  /** o bonequinho de frente, com as peças da planta: cabeça, cabelo, tronco */
+  function bonecoDe(onde, x, y) {
+    var col = novo('div', 'col', null, onde);
+    var pele = (x + y) % PELES.length;
+    var roupa = (x * 7 + y) % ROUPAS.length;
+    var cab = novo('div', 'cabeca', { background: PELES[pele] }, col);
+    novo('i', 'cabelo', { background: CABELOS[(pele + roupa) % CABELOS.length] }, cab);
+    novo('i', 'olhos', null, cab);
+    novo('i', 'gola', null, novo('div', 'tronco', { background: ROUPAS[roupa] }, col));
+  }
+
+  /** as estações ocupadas de uma sala, com a posição de cada uma */
+  function sentadosDe(s) {
+    return (s.estacoes || []).filter(function (e) {
+      return e[2] && AGENTES[e[2]] && AGENTES[e[2]].classe !== 'humano';
+    });
+  }
+
+  function montarBarra() {
+    if (!barra) return;
+    barra.innerHTML = '';
+    var temApi = SISTEMAS.temApi();
+
+    SALAS.filter(function (s) { return s.grupo === 'setor'; }).forEach(function (s) {
+      var gente = sentadosDe(s);
+      if (!gente.length) return;
+
+      var cartao = novo('div', 'dep', { '--cor': s.cor }, barra);
+      cartao.dataset.sala = s.id;
+
+      var nome = novo('button', 'dep-nome', null, cartao);
+      nome.type = 'button';
+      novo('span', null, null, nome).textContent = s.curto || s.nome;
+      novo('small', null, null, nome).textContent =
+        gente.length + (temApi ? ' · 💬' : '');
+      nome.title = temApi ? 'Falar com a ' + s.nome : s.nome;
+      nome.addEventListener('click', function () {
+        selecionar(s.id);                   // acende a sala na planta
+        if (temApi) abrirRecado(s);         // e abre a conversa
+      });
+
+      var fila = novo('div', 'dep-gente', null, cartao);
+      gente.slice(0, 3).forEach(function (e) {
+        var ag = AGENTES[e[2]];
+        var b = novo('button', 'dep-av', null, fila);
+        b.type = 'button';
+        b.dataset.agente = e[2];
+        b.title = ag.nome + ' — ' + (ag.faz || s.nome);
+        bonecoDe(b, e[0], e[1]);
+        b.addEventListener('click', function () {
+          selecionar(s.id);
+          if (temApi) abrirMesa(e[2], s.cor);
+          else fichaAgente(e[2], s.cor, s.nome);
+        });
+      });
+      if (gente.length > 3) {
+        novo('span', 'dep-mais', null, fila).textContent = '+' + (gente.length - 3);
+      }
+    });
+    marcarBarra();
+  }
+
+  /* A barra não é só um atalho: é o primeiro lugar onde você olha. Então ela
+     diz o que está vivo — o boneco de quem está pensando pulsa, e o cartão
+     mostra quantas entregas daquela sala esperam o seu aval. Dá para ver o
+     andar inteiro sem abrir nada. */
+  function pintarBarraViva(quem) {
+    if (!barra) return;
+    barra.querySelectorAll('.dep').forEach(function (c) {
+      var espera = 0;
+      c.querySelectorAll('.dep-av').forEach(function (b) {
+        var estado = quem && quem[b.dataset.agente];
+        if (estado) b.dataset.trabalhando = estado;
+        else b.removeAttribute('data-trabalhando');
+        espera += APROVACOES.quantasEsperam(b.dataset.agente);
+      });
+      if (espera) c.dataset.aval = espera; else c.removeAttribute('data-aval');
+    });
+  }
+
+  /** o cartão da sala escolhida fica aceso, como o item da lista lateral */
+  function marcarBarra() {
+    if (!barra) return;
+    barra.querySelectorAll('.dep').forEach(function (c) {
+      c.classList.toggle('aceso', c.dataset.sala === selecionada);
     });
   }
 
@@ -1579,6 +2217,23 @@
   SALAS.forEach(placa);   // as placas flutuam acima de tudo
 
   montarPainel();
+  montarBarra();
+
+  /* Quem chega pelo 3D vem com a sala no endereço (index.html#engenharia):
+     abre a conversa dela já de cara, que é o que o atalho de lá prometeu.
+     A conversa depende da API, então espera a sondagem responder. */
+  (function abrirOQueVeioNoEndereco() {
+    var id = (location.hash || '').replace('#', '');
+    if (!id) return;
+    var sala = SALAS.filter(function (x) { return x.id === id; })[0];
+    if (!sala) return;
+    selecionar(id);
+    var tentativas = 0;
+    var relogio = setInterval(function () {
+      if (SISTEMAS.temApi()) { clearInterval(relogio); abrirRecado(sala); }
+      else if (++tentativas > 20) clearInterval(relogio);   // sem API, fica só na sala
+    }, 250);
+  }());
   mostrarDetalhe();
   ajustar();
 
@@ -1600,6 +2255,10 @@
   SISTEMAS.atualizar();
   // de 5 em 5 segundos, para o que caiu ou subiu por fora aparecer sozinho
   setInterval(function () { if (SISTEMAS.temApi()) SISTEMAS.atualizar(); }, 5000);
+
+  /* ------------------------------------------------------------- o sino */
+  var botaoSino = document.getElementById('sino');
+  if (botaoSino) botaoSino.addEventListener('click', abrirSino);
 
   /* ------------------------------------------------------- aprovações */
   botaoAprovacoes.addEventListener('click', abrirAprovacoes);
@@ -1648,8 +2307,40 @@
 
     fetch('api/mesas', { headers: { 'Accept': 'application/json' } })
       .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (d) { if (d) porNumero('c-trabalhando', d.trabalhando || 0); })
+      .then(function (d) {
+        if (!d) return;
+        porNumero('c-trabalhando', d.trabalhando || 0);
+        acenderQuemTrabalha(d.quem || {});
+        pintarBarraViva(d.quem || {});
+      })
       .catch(function () { /* escritório fora do ar: o número fica como estava */ });
+  }
+
+  /* ------------------------------------------- quem está trabalhando agora
+
+     O número no topo diz quantos; o andar diz quais. A mesa do agente acende
+     enquanto ele pensa e apaga quando entrega — é a mesma ideia do escritório
+     do GFI, onde a mesa ocupada brilha mais que o dobro das outras. Assim dá
+     para abrir a planta e ver o trabalho acontecendo, sem abrir mesa nenhuma. */
+
+  var acesas = {};              // chave -> estado, para só mexer no que mudou
+
+  function acenderQuemTrabalha(quem) {
+    // apaga quem parou
+    Object.keys(acesas).forEach(function (k) {
+      if (quem[k]) return;
+      cena.querySelectorAll('.estacao[data-agente="' + k + '"]').forEach(function (b) {
+        b.removeAttribute('data-trabalhando');
+      });
+    });
+    // acende quem começou, ou mudou de pensar para verificar
+    Object.keys(quem).forEach(function (k) {
+      if (acesas[k] === quem[k]) return;
+      cena.querySelectorAll('.estacao[data-agente="' + k + '"]').forEach(function (b) {
+        b.dataset.trabalhando = quem[k];
+      });
+    });
+    acesas = quem;
   }
 
   function conferirFila() {

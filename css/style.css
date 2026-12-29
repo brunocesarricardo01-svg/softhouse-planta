@@ -618,6 +618,45 @@ body {
   box-shadow: 0 3px 0 -1px #9AA2AA, inset 0 0 0 2px #3C6684;
 }
 
+/* ------------------------------------------------ a mesa de quem trabalha
+
+   O contador no topo diz quantos estão trabalhando; aqui o andar diz quais.
+   A mesa do agente acende enquanto ele pensa e apaga quando entrega, que é
+   como o escritório do GFI faz: lá a mesa ocupada brilha mais que o dobro
+   das outras, e o andar inteiro se lê de relance.
+
+   O GFI faz a mesa ocupada BRILHAR, mas lá o andar é escuro e o brilho lê
+   como luz. Aqui o piso é marfim: um halo escuro vira sombra, e sombra não
+   diz "trabalhando" — diz "alguma coisa está flutuando". Testei e era isso
+   mesmo que acontecia.
+
+   A outra metade do que o GFI faz traduz bem: a TELA acende. É literal — um
+   computador em uso tem a tela ligada — e lê de longe sobre fundo claro.
+
+   Mexo só no `background`, que é a tela. A cor do sistema (no ar, caiu,
+   subindo) vive também na borda interna do monitor, e essa fica: as duas
+   informações cabem no mesmo móvel sem uma apagar a outra. */
+.estacao[data-trabalhando] .monitor {
+  animation: mesa-acesa 1.6s ease-in-out infinite;
+}
+.estacao[data-trabalhando="verificando"] .monitor {
+  animation-name: mesa-conferindo;
+}
+@keyframes mesa-acesa {
+  0%, 100% { background: var(--marca); }
+  50%      { background: #3FBBA4; }
+}
+@keyframes mesa-conferindo {
+  0%, 100% { background: var(--subindo); }
+  50%      { background: #E8A93A; }
+}
+/* Um pulso o dia inteiro cansa quem pediu menos movimento. A tela continua
+   acesa, parada: a informação não se perde junto com o movimento. */
+@media (prefers-reduced-motion: reduce) {
+  .estacao[data-trabalhando] .monitor { animation: none; background: var(--marca); }
+  .estacao[data-trabalhando="verificando"] .monitor { background: var(--subindo); }
+}
+
 .estado-linha { display: flex; align-items: center; gap: 9px; margin-top: 12px; }
 .estado-linha strong { font: 600 14px var(--fonte); flex: 1; }
 .estado-linha em {
@@ -703,20 +742,23 @@ body {
   box-shadow: 0 2px 4px rgba(28, 33, 38, .08), 0 18px 48px rgba(28, 33, 38, .22);
   overflow: hidden;
 }
+/* O fundo era grafite quando as paredes eram grafite, e o texto nasceu branco
+   por causa dele. A repaginação clareou --parede-escura e o branco ficou para
+   trás: título branco sobre creme não se lê. A tinta escura é que acompanha. */
 .monitorao-topo {
   display: flex;
   align-items: center;
   gap: 10px;
   padding: 11px 12px 11px 16px;
   background: var(--parede-escura);
-  color: #FFFFFF;
+  color: var(--tinta);
 }
 .monitorao-topo strong { font: 600 14px var(--fonte); white-space: nowrap; }
 .monitorao-topo .endereco {
   flex: 1;
   min-width: 0;
   font: 400 11.5px var(--mono);
-  color: #A9B2BA;
+  color: var(--tinta-media);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -756,7 +798,7 @@ body {
   gap: 10px;
   padding: 11px 12px 11px 16px;
   background: var(--parede-escura);
-  color: #FFFFFF;
+  color: var(--tinta);
 }
 .mesao-topo .ponto { width: 10px; height: 10px; border-radius: 3px; flex: none; }
 .mesao-topo strong { font: 600 14px var(--fonte); white-space: nowrap; }
@@ -764,7 +806,7 @@ body {
   flex: 1;
   min-width: 0;
   font: 400 11.5px var(--mono);
-  color: #A9B2BA;
+  color: var(--tinta-media);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -780,7 +822,10 @@ body {
   flex-direction: column;
   gap: 12px;
 }
-.mesao-fita .fala p { margin: 0; font: 400 13.5px/1.62 var(--fonte); color: var(--tinta); white-space: pre-wrap; }
+/* o seu recado vai cru, com as quebras que você digitou; a resposta do
+   agente passa pelo leitor, que já faz parágrafo e lista */
+.mesao-fita .fala.de-voce p { margin: 0; font: 400 13.5px/1.62 var(--fonte); color: var(--tinta); white-space: pre-wrap; }
+.mesao-fita .fala .escrita { font: 400 13.5px/1.62 var(--fonte); color: var(--tinta); }
 .mesao-fita .fala .rotulo {
   display: block;
   margin-bottom: 3px;
@@ -900,6 +945,374 @@ body {
 /* sem servidor atrás, o botão não existe. O atributo hidden sozinho não basta:
    o display daqui de cima vence o display:none que o navegador lhe daria. */
 .botao-aprovacoes[hidden] { display: none; }
+
+/* o que o agente escreve, lido: títulos, listas, código, negrito */
+.escrita > :first-child { margin-top: 0; }
+.escrita > :last-child { margin-bottom: 0; }
+.escrita p { margin: 0 0 .6em; }
+.escrita strong { font-weight: 600; color: var(--tinta); }
+.escrita code {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: rgba(16, 42, 43, .06);
+  font: 400 .92em var(--mono);
+  word-break: break-word;
+}
+.escrita-titulo {
+  margin: .9em 0 .4em;
+  font-weight: 600;
+  color: var(--tinta);
+}
+.escrita-lista { margin: 0 0 .6em; padding-left: 1.3em; }
+.escrita-lista li { margin-bottom: .25em; }
+.bloco-codigo {
+  margin: 0 0 .7em;
+  padding: 9px 11px;
+  border-radius: 7px;
+  border: 1px solid var(--borda);
+  background: rgba(16, 42, 43, .04);
+  overflow-x: auto;
+}
+.bloco-codigo code {
+  padding: 0;
+  background: none;
+  font: 400 11.5px/1.6 var(--mono);
+  white-space: pre;
+}
+
+/* a obra da sala: o projeto em que ela mexe, no alto da conversa */
+.recado-obra {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 18px;
+  border-bottom: 1px solid var(--borda);
+  background: var(--sala);
+}
+.recado-obra-rotulo {
+  font: 600 10.5px var(--fonte);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--tinta-fraca);
+}
+.obra {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 11px;
+  border: 1px solid var(--borda);
+  border-radius: 999px;
+  background: #FFFFFF;
+  cursor: pointer;
+  font: 400 12px var(--fonte);
+  color: var(--tinta-fraca);
+}
+.obra strong { font: 600 12px var(--fonte); color: var(--tinta); }
+.obra:hover { border-color: var(--marca); color: var(--marca); }
+.obra.sem-porta { opacity: .62; border-style: dashed; }
+.obra.sem-porta:hover { border-color: var(--subindo); color: var(--subindo); opacity: 1; }
+
+/* --------------------------------------------- a barra dos departamentos
+
+   Dez cartões lado a lado sob o cabeçalho. Cada um traz o nome do setor,
+   quantos sentam lá e os bonecos de quem senta — os mesmos da planta. É a
+   porta de entrada do andar: daqui se fala com a sala ou com uma pessoa,
+   sem descer a lista lateral. */
+
+.departamentos {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 1px 0;
+  padding: 10px 22px 12px;
+  background: var(--fundo);
+  border-bottom: 1px solid var(--borda);
+}
+.dep {
+  --cor: var(--marca);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  padding: 6px 9px 5px;
+  border-radius: 11px;
+  transition: background .14s ease;
+}
+.dep + .dep { box-shadow: -1px 0 0 var(--borda); }
+.dep:hover { background: var(--sala); }
+.dep.aceso {
+  background: #FFFFFF;
+  box-shadow: 0 0 0 1.5px var(--cor), 0 2px 10px rgba(16, 42, 43, .08);
+}
+
+.dep-nome {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font: 600 12px var(--fonte);
+  color: var(--tinta);
+  white-space: nowrap;
+}
+.dep.aceso .dep-nome { color: var(--cor); }
+.dep-nome small { font: 600 10.5px var(--mono); color: var(--tinta-fraca); }
+.dep-nome:hover { color: var(--cor); }
+
+.dep-gente { display: flex; align-items: flex-end; gap: 2px; }
+.dep-av {
+  display: block;
+  padding: 2px 3px 0;
+  border: 0;
+  border-bottom: 3px solid var(--cor);
+  border-radius: 7px;
+  background: none;
+  cursor: pointer;
+}
+.dep-av:hover { background: var(--sala); }
+.dep.aceso .dep-av:hover { background: var(--fundo); }
+/* o boneco da barra é o da planta, de frente e um pouco menor */
+.dep-av .col { transform: scale(.78); transform-origin: bottom center; }
+/* quem está pensando pulsa no cartão, com a mesma cor da mesa acesa lá
+   dentro; quem já entregou mostra o número esperando o seu aval */
+.dep-av[data-trabalhando] .tronco { animation: boneco-aceso 1.6s ease-in-out infinite; }
+.dep-av[data-trabalhando="verificando"] .tronco { animation-name: boneco-conferindo; }
+@keyframes boneco-aceso      { 0%,100% { box-shadow: 0 0 0 0 rgba(0,107,94,0); }
+                               50%     { box-shadow: 0 0 0 3px rgba(0,107,94,.34); } }
+@keyframes boneco-conferindo { 0%,100% { box-shadow: 0 0 0 0 rgba(181,121,10,0); }
+                               50%     { box-shadow: 0 0 0 3px rgba(181,121,10,.38); } }
+@media (prefers-reduced-motion: reduce) {
+  .dep-av[data-trabalhando] .tronco { animation: none; box-shadow: 0 0 0 2.5px rgba(0,107,94,.34); }
+  .dep-av[data-trabalhando="verificando"] .tronco { box-shadow: 0 0 0 2.5px rgba(181,121,10,.38); }
+}
+
+.dep[data-aval]::after {
+  content: attr(data-aval);
+  position: absolute;
+  top: 2px; right: 2px;
+  min-width: 16px; height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--champagne);
+  color: var(--tinta);
+  font: 700 10px/16px var(--mono);
+  text-align: center;
+}
+
+.dep-mais {
+  align-self: center;
+  padding-left: 3px;
+  font: 600 10.5px var(--mono);
+  color: var(--tinta-fraca);
+}
+
+@media (max-width: 900px) {
+  .departamentos { padding: 8px 14px 10px; }
+  .dep { padding: 6px 10px 5px; }
+}
+
+/* ------------------------------------------------- a reunião do andar
+
+   Uma coluna de falas, uma por agente, na ordem em que sentam à mesa. Quem
+   ainda não falou fica apagado; quem falou ganha o texto embaixo do nome.
+   No fim o briefing aparece destacado, que é o que você lê de verdade. */
+
+.mesao.reuniao { max-width: 640px; }
+.reu-corpo {
+  padding: 14px 18px 18px;
+  overflow-y: auto;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.reu-abertura { padding-bottom: 14px; border-bottom: 1px solid var(--borda); }
+.reu-rotulo {
+  display: block;
+  margin-bottom: 6px;
+  font: 600 12px var(--fonte);
+  letter-spacing: .03em;
+  text-transform: uppercase;
+  color: var(--tinta);
+}
+.reu-opcoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
+}
+.reu-opcoes .acao.principal { margin-left: auto; }
+.reu-aviso { margin: 9px 0 0; font: 400 11.5px/1.6 var(--fonte); color: var(--tinta-fraca); }
+
+.reu-falas { display: flex; flex-direction: column; gap: 2px; }
+.reu-fala { padding: 11px 0; border-bottom: 1px solid var(--borda); }
+.reu-fala[data-estado="esperando"],
+.reu-fala[data-estado="calou"] { opacity: .5; }
+.reu-fala-topo { display: flex; align-items: baseline; gap: 8px; }
+.reu-fala-topo strong { font: 600 13px var(--fonte); color: var(--tinta); }
+.reu-papel {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 400 11px var(--mono);
+  color: var(--tinta-fraca);
+}
+.reu-estado { font: 500 11px var(--fonte); color: var(--tinta-fraca); white-space: nowrap; }
+.reu-fala[data-estado="falou"] .reu-estado { color: var(--ok); }
+.reu-fala[data-estado="erro"]  .reu-estado { color: var(--caiu); }
+.reu-texto {
+  margin: 7px 0 0;
+  font: 400 12.5px/1.7 var(--fonte);
+  color: var(--tinta-media);
+}
+.reu-erro {
+  margin: 7px 0 0;
+  font: 400 11.5px/1.6 var(--mono);
+  color: var(--caiu);
+  white-space: pre-wrap;
+}
+.reu-fora {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 14px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: var(--sala);
+  font: 400 11.5px/1.6 var(--fonte);
+  color: var(--tinta-fraca);
+}
+.reu-fora strong { font: 600 11.5px var(--fonte); color: var(--tinta-media); }
+
+/* o briefing é o que você lê de verdade: fica em destaque, não na fila */
+.reu-briefing {
+  margin-top: 18px;
+  padding: 14px 16px;
+  border-radius: 11px;
+  border: 1px solid var(--champagne);
+  background: #FFFDF6;
+}
+.reu-briefing h3 {
+  margin: 0 0 8px;
+  font: 600 12px var(--fonte);
+  letter-spacing: .05em;
+  text-transform: uppercase;
+  color: var(--tinta);
+}
+.reu-briefing-texto {
+  margin: 0;
+  font: 400 13px/1.75 var(--fonte);
+  color: var(--tinta);
+}
+
+/* ---------------------------------------------------------------- o sino
+
+   O botão que leva aos avisos no celular. Mesmo desenho do de aprovações,
+   porque os dois são a mesma coisa: o escritório chamando você. Quando há
+   um canal ligado, ele fica em champanhe — dá para ver de longe se o
+   escritório consegue te alcançar. */
+.botao-sino {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 9px;
+  padding: 7px 13px;
+  border: 1px solid var(--borda);
+  border-radius: 999px;
+  background: #FFFFFF;
+  font: 500 12.5px var(--fonte);
+  color: var(--tinta-media);
+  cursor: pointer;
+}
+.botao-sino:hover { border-color: var(--tinta-fraca); color: var(--tinta); }
+.botao-sino[hidden] { display: none; }
+.botao-sino.aceso { border-color: var(--champagne); background: #FFFDF6; color: var(--tinta); }
+
+/* ---- o painel do sino ---- */
+.mesao.sino { max-width: 560px; }
+.sino-corpo {
+  padding: 16px 18px 18px;
+  overflow-y: auto;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.sino-bloco { margin-top: 18px; }
+.sino-bloco:first-of-type { margin-top: 10px; }
+.sino-bloco h3 {
+  margin: 0 0 7px;
+  font: 600 12.5px var(--fonte);
+  letter-spacing: .03em;
+  text-transform: uppercase;
+  color: var(--tinta);
+}
+.sino-nota {
+  margin: 0 0 8px;
+  font: 400 12px/1.65 var(--fonte);
+  color: var(--tinta-fraca);
+}
+.sino-passos {
+  margin: 0 0 8px;
+  padding-left: 18px;
+  font: 400 12px/1.8 var(--fonte);
+  color: var(--tinta-media);
+}
+/* o tópico é para copiar com um toque, não para digitar à mão */
+.sino-topico {
+  user-select: all;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: var(--sala);
+  border: 1px solid var(--borda);
+  font: 500 11.5px/1 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  color: var(--tinta);
+}
+.sino-chave {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 7px;
+  font: 400 12.5px var(--fonte);
+  color: var(--tinta-media);
+  cursor: pointer;
+}
+.sino-linha { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.sino-campo {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 7px 10px;
+  border: 1px solid var(--borda);
+  border-radius: 8px;
+  background: #FFFFFF;
+  font: 400 12.5px var(--fonte);
+  color: var(--tinta);
+}
+.sino-hora {
+  width: 62px;
+  padding: 6px 8px;
+  border: 1px solid var(--borda);
+  border-radius: 8px;
+  font: 400 12.5px var(--fonte);
+  color: var(--tinta);
+}
+.sino-acoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+.sino-recado { margin: 10px 0 0; font: 400 12px/1.6 var(--fonte); color: var(--tinta-media); }
+.sino-historico {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 1px 10px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--borda);
+  font: 400 11.5px/1.5 var(--fonte);
+}
+.sino-historico strong { font-weight: 600; color: var(--tinta); }
+.sino-quando { text-align: right; color: var(--tinta-fraca); }
+.sino-texto { grid-column: 1 / -1; color: var(--tinta-fraca); }
 
 /* O atalho para a vista 3D, na barra de cima. As duas leem a mesma planta. */
 .botao-3d {
@@ -1023,7 +1436,6 @@ body {
   margin: 0;
   font: 400 13.5px/1.62 var(--fonte);
   color: var(--tinta);
-  white-space: pre-wrap;
 }
 .entrega-ferramentas { margin-top: 10px; }
 .entrega-ferramentas summary {

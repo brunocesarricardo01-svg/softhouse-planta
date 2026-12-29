@@ -32,6 +32,10 @@
 
   <div class="meta">
     <a class="botao-3d" href="escritorio-3d.html">Ver em 3D</a>
+    <button type="button" id="sino" class="botao-sino" hidden
+            title="Para onde o escritório te chama">
+      <span aria-hidden="true">🔔</span> Avisos
+    </button>
     <button type="button" id="aprovacoes" class="botao-aprovacoes" hidden>
       Aprovações <em id="aprovacoes-conta">0</em>
     </button>
@@ -43,6 +47,12 @@
   O que sobra entre elas é corredor, e no meio fica o jardim.</p>
   <strong id="resumo">—</strong>
 </div>
+
+<!-- A barra dos departamentos. Fica aqui, no alto, porque é por ela que se
+     entra no andar: um clique no nome abre a conversa com a sala inteira, um
+     clique num boneco abre a mesa daquele agente. Antes era preciso descer a
+     lista lateral até o fim para chegar a qualquer um dos dois. -->
+<nav class="departamentos" id="departamentos" aria-label="Departamentos do andar"></nav>
 
 <div class="corpo">
   <section class="cenario" id="cenario">
@@ -96,6 +106,7 @@
     <script src="js/voz.js"></script>
     <script src="js/mesa.js"></script>
     <script src="js/aprovacoes.js"></script>
+    <script src="js/avisos.js"></script>
 <script src="js/escritorio.js"></script>
 </body>
 </html>
