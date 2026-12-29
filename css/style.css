@@ -1498,6 +1498,13 @@ body {
 }
 .apr-placar td:first-child { color: var(--tinta); font-weight: 500; }
 
+/* o veredito numa entrega que concluiu sozinha */
+.entrega-pergunta {
+  align-self: center; margin-right: 2px;
+  font: 400 12.5px/1.55 var(--fonte); color: var(--tinta-fraca);
+}
+.apr-placar td:nth-child(8), .apr-placar th:nth-child(8) { color: var(--tinta-fraca); }
+
 /* o pedido de leitura ao Coach, embaixo do placar que ele vai ler */
 .apr-coach {
   display: flex; align-items: center; gap: 10px; flex-wrap: wrap;

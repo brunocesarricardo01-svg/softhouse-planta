@@ -43,6 +43,15 @@ var APROVACOES = (function () {
       });
     },
 
+    /** veredito numa entrega já concluída: 'boa' | 'ajuste'. Ajuste pede motivo. */
+    avaliar: function (ids, veredito, motivo) {
+      return pedir('api/aprovacoes/avaliar', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids: ids, veredito: veredito, motivo: motivo || '' })
+      });
+    },
+
     licoes: function (chave) { return pedir('api/aprovacoes/licoes/' + chave); },
 
     quantasEsperam: function (chave) { return chave ? (esperando[chave] || 0) : 

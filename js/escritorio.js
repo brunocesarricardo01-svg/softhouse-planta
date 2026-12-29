@@ -1741,6 +1741,39 @@
   }
 
   /** um cartão de entrega: o que você pediu, o que ele entregou, o que fazer */
+  /* Classe A e C concluem sozinhas, e é para isso que a classe serve: ninguém
+     as barra. Só que então nada do que elas fazem passa pelo seu julgamento —
+     elas nunca aprendem nada de você, e o placar fica cego justamente para
+     quem mais entrega. Aqui você diz depois, sem ter barrado ninguém. */
+  function vereditoNo(onde, e, recarregar) {
+    if (e.veredito) {
+      var dito = novo('p', 'entrega-selo', null, onde);
+      dito.style.setProperty('--cor', e.veredito === 'boa' ? 'var(--ok)' : 'var(--subindo)');
+      novo('span', 'apr-chip forte', null, dito).textContent =
+        e.veredito === 'boa' ? 'você achou boa' : 'faltou ajuste';
+      if (e.motivoVeredito) novo('span', null, null, dito).textContent = e.motivoVeredito;
+      /* Um clique só, e o veredito já entra no próximo prompt do agente. Erro
+         de clique não pode ser definitivo: dá para trocar. */
+      botao(dito, 'mudar', 'acao fraca').addEventListener('click', function () {
+        dito.remove();
+        e.veredito = '';
+        e.motivoVeredito = '';
+        vereditoNo(onde, e, recarregar);
+      });
+      return;
+    }
+    var acoes = novo('div', 'acoes entrega-acoes', null, onde);
+    novo('span', 'entrega-pergunta', null, acoes).textContent = 'ninguém julgou isto ainda:';
+    botao(acoes, 'Foi boa').addEventListener('click', function () {
+      APROVACOES.avaliar([e.id], 'boa').then(recarregar);
+    });
+    botao(acoes, 'Faltou ajuste', 'acao fraca').addEventListener('click', function () {
+      porQue(onde, 'O que faltou? Ele aplica isso sozinho da próxima vez.', function (txt) {
+        APROVACOES.avaliar([e.id], 'ajuste', txt).then(recarregar);
+      });
+    });
+  }
+
   function cartao(onde, e, recarregar) {
     var ag = AGENTES[e.agente] || {};
     var c = novo('article', 'entrega', null, onde);
@@ -1782,6 +1815,7 @@
       novo('span', 'apr-chip forte', null, selo).textContent = (DECIDIDO[e.estado] || [e.estado])[0];
       selo.style.setProperty('--cor', (DECIDIDO[e.estado] || ['', 'var(--off)'])[1]);
       if (e.motivo) novo('span', null, null, selo).textContent = e.motivo;
+      if (e.estado === 'concluida') vereditoNo(c, e, recarregar);
       return;
     }
 
@@ -1844,7 +1878,12 @@
                   conta(p.descartadas, 'descartada', 'descartadas')];
     if (p.taxa !== null && p.taxa !== undefined) partes.push('taxa ' + p.taxa + '%');
     if (p.concluidas) {
-      partes.push(conta(p.concluidas, 'concluída', 'concluídas') + ' sem passar por você');
+      partes.push(conta(p.concluidas, 'concluída', 'concluídas') + ' sozinha(s)');
+      if (p.avaliadas) {
+        partes.push('dessas, ' + conta(p.avaliadas, 'julgada', 'julgadas') +
+                    ' por você: ' + p.boas + ' boas, nota ' + p.nota + '%');
+      }
+      if (p.semJulgamento) partes.push(p.semJulgamento + ' ainda sem veredito');
     }
     if (ag.skills) partes.push('skills hoje: ' + ag.skills);
     return '- ' + partes.join(' · ');
@@ -1873,6 +1912,12 @@
         '',
         'Se os números forem poucos demais para concluir alguma coisa, diga isso em',
         'vez de inventar recomendação. Preferimos "ainda não dá para saber".',
+        '',
+        'Duas colunas valem coisas diferentes. "Decididas" são entregas que ficaram',
+        'esperando aprovação antes de valer — só classes B, D e E passam por isso.',
+        '"Julgadas" são entregas que concluíram sozinhas (classes A e C) e que o',
+        'Bruno avaliou depois, no histórico. As duas são julgamento dele; a',
+        'diferença é se o agente ficou bloqueado ou não.',
         '',
         '## Placar',
         ''
@@ -1910,7 +1955,8 @@
     novo('h3', 'apr-titulo', null, onde).textContent = 'Melhores caminhos';
     var t = novo('table', 'apr-placar', null, onde);
     var tr = novo('tr', null, null, novo('thead', null, null, t));
-    ['Agente', 'Decididas', 'De primeira', 'Ajuste', 'Descartada', 'Taxa'].forEach(function (h) {
+    ['Agente', 'Decididas', 'De primeira', 'Ajuste', 'Descartada', 'Taxa',
+     'Sozinhas', 'Julgadas', 'Nota'].forEach(function (h) {
       novo('th', null, null, tr).textContent = h;
     });
     var tb = novo('tbody', null, null, t);
@@ -1922,6 +1968,12 @@
       novo('td', null, null, l).textContent = p.ajustes;
       novo('td', null, null, l).textContent = p.descartadas;
       novo('td', null, null, l).textContent = p.taxa === null ? '—' : p.taxa + '%';
+      novo('td', null, null, l).textContent = p.concluidas;
+      var jul = novo('td', null, null, l);
+      jul.textContent = p.concluidas ? (p.avaliadas || 0) : '—';
+      if (p.semJulgamento) jul.title = p.semJulgamento + ' sem veredito seu';
+      novo('td', null, null, l).textContent =
+        (p.nota === null || p.nota === undefined) ? '—' : p.nota + '%';
     });
 
     var pe = novo('div', 'apr-coach', null, onde);
