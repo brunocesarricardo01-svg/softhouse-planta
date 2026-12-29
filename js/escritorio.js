@@ -1661,7 +1661,10 @@
     filtroAg.setAttribute('aria-label', 'Filtrar por agente');
     var filtroCl = novo('select', 'mesao-modo', null, barra);
     filtroCl.setAttribute('aria-label', 'Filtrar por classe');
-    novo('option', null, null, filtroCl).textContent = 'Toda classe';
+    /* Sem value, o select devolve o texto — e o servidor filtraria por uma
+       classe chamada "Toda classe", esvaziando a lista. Vazio é "não filtre". */
+    novo('option', null, null, filtroCl).value = '';
+    filtroCl.options[0].textContent = 'Toda classe';
     CLASSES_FILA.forEach(function (c) {
       var o = novo('option', null, null, filtroCl);
       o.value = c; o.textContent = 'Classe ' + c;
@@ -1683,13 +1686,20 @@
     filtroCl.addEventListener('change', function () { filaAberta.classe = filtroCl.value; carregar(); });
     pintarAbas();
 
+    /* Vinha com "monta uma vez só". Só que a primeira carga é a aba
+       Pendentes, que fica vazia quando nada espera você — e aí o filtro
+       nascia só com "Todo agente" e nunca mais se enchia, nem ao abrir o
+       Histórico. Agora cada carga acrescenta quem ainda não está lá. Pôr
+       option não mexe na escolha atual. */
+    var noFiltro = {};
     function encherFiltroAgentes(entregas) {
-      if (filtroAg.options.length) return;             // monta uma vez só
-      novo('option', null, null, filtroAg).textContent = 'Todo agente';
-      var vistos = {};
+      if (!filtroAg.options.length) {
+        novo('option', null, null, filtroAg).value = '';
+        filtroAg.options[0].textContent = 'Todo agente';
+      }
       entregas.forEach(function (e) {
-        if (vistos[e.agente]) return;
-        vistos[e.agente] = 1;
+        if (noFiltro[e.agente]) return;
+        noFiltro[e.agente] = 1;
         var o = novo('option', null, null, filtroAg);
         o.value = e.agente;
         o.textContent = (AGENTES[e.agente] && AGENTES[e.agente].nome) || e.agente;
