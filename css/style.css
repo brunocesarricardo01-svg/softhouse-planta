@@ -1498,6 +1498,13 @@ body {
 }
 .apr-placar td:first-child { color: var(--tinta); font-weight: 500; }
 
+/* o pedido de leitura ao Coach, embaixo do placar que ele vai ler */
+.apr-coach {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  margin: 2px 0 18px;
+}
+.apr-coach-nota { font: 400 12px/1.5 var(--fonte); color: var(--tinta-fraca); }
+
 /* o que ele aprendeu com você, na ficha */
 .licoes { margin: 6px 0 0; padding: 0; list-style: none; }
 .licoes li {

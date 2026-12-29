@@ -678,7 +678,7 @@
       .addEventListener('click', function () { abrirMesa(chave, cor); });
   }
 
-  function abrirMesa(chave, cor) {
+  function abrirMesa(chave, cor, rascunho) {
     var ag = AGENTES[chave];
     if (!ag) return;
     fecharSino(); fecharReuniao();
@@ -844,9 +844,19 @@
       });
     });
 
+    /* Um pedido montado por outra tela (o Coach, lendo a fila). Mesmo
+       princípio do ditado: o texto chega escrito, quem manda é você. Marco
+       modoPosto para a primeira pintura não trocar o modo de volta. */
+    if (rascunho) {
+      campo.value = rascunho;
+      modo.value = 'planejar';
+      dizerModo();
+      mesaAberta.modoPosto = true;
+    }
+
     document.addEventListener('keydown', aoTeclarNaMesa);
     olhar();
-    campo.focus();
+    if (rascunho) enviar.focus(); else campo.focus();
   }
 
   /* ------------------------------------------------ ler o que o agente escreve
@@ -1813,6 +1823,87 @@
     campo.focus();
   }
 
+  /* ------------------------------------------------ pedir leitura ao Coach
+
+     O Coach de Agentes existe para ler as suas decisões. Os números já estavam
+     nesta tela, e os motivos das recusas já estavam guardados; o que faltava
+     era alguém pedir. Então o pedido se monta aqui, com o que a fila sabe, e
+     vai escrito na mesa dele — sem mandar. Uma chamada ao modelo custa, e o
+     pedido é comprido: você lê antes de soltar. */
+
+  /** "1 decidida", "2 decididas" — o texto é lido por você antes de ir */
+  function conta(n, uma, varias) { return n + ' ' + (n === 1 ? uma : varias); }
+
+  function linhaDoPlacar(p) {
+    var ag = AGENTES[p.agente] || {};
+    var partes = [(ag.nome || p.nome || p.agente) + ' (' + p.agente + ')',
+                  'classe ' + (ag.classe || '—') + ' ' + (ag.nivel || ''),
+                  conta(p.decididas, 'decidida', 'decididas'),
+                  p.aprovadas + ' de primeira',
+                  conta(p.ajustes, 'com ajuste', 'com ajuste'),
+                  conta(p.descartadas, 'descartada', 'descartadas')];
+    if (p.taxa !== null && p.taxa !== undefined) partes.push('taxa ' + p.taxa + '%');
+    if (p.concluidas) {
+      partes.push(conta(p.concluidas, 'concluída', 'concluídas') + ' sem passar por você');
+    }
+    if (ag.skills) partes.push('skills hoje: ' + ag.skills);
+    return '- ' + partes.join(' · ');
+  }
+
+  function montarPedidoDoCoach(placar) {
+    var erraram = placar.filter(function (p) { return p.ajustes || p.descartadas; });
+    return Promise.all(erraram.map(function (p) {
+      return APROVACOES.licoes(p.agente).then(
+        function (d) { return { p: p, l: (d && d.licoes) || {} }; },
+        function () { return { p: p, l: {} }; });
+    })).then(function (detalhes) {
+      var t = [
+        'Você é o Coach de Agentes da SoftHouse. Abaixo está o placar da fila de',
+        'aprovações deste escritório: o que cada agente entregou e o que o Bruno',
+        'decidiu sobre cada entrega.',
+        '',
+        'Tudo o que você precisa está escrito aqui. Não abra arquivos do projeto',
+        'nem rode comandos: isto é leitura e julgamento, não investigação.',
+        '',
+        'Responda em três partes curtas:',
+        '1. quem está indo bem e pode subir de nível, com o número que sustenta isso;',
+        '2. quem precisa de qual skill, citando o motivo da recusa que mostra a falta;',
+        '3. uma mudança concreta no papel de um agente, em uma ou duas frases, do jeito',
+        '   que o Treinador de Agentes possa aplicar sem ter que adivinhar o resto.',
+        '',
+        'Se os números forem poucos demais para concluir alguma coisa, diga isso em',
+        'vez de inventar recomendação. Preferimos "ainda não dá para saber".',
+        '',
+        '## Placar',
+        ''
+      ];
+      placar.forEach(function (p) { t.push(linhaDoPlacar(p)); });
+
+      var comMotivo = detalhes.filter(function (d) {
+        return (d.l.ajustes && d.l.ajustes.length) || (d.l.descartes && d.l.descartes.length);
+      });
+      if (comMotivo.length) {
+        t.push('', '## Por que foram recusadas', '');
+        comMotivo.forEach(function (d) {
+          var ag = AGENTES[d.p.agente] || {};
+          t.push('### ' + (ag.nome || d.p.nome || d.p.agente));
+          (d.l.ajustes || []).forEach(function (e) {
+            t.push('- pedi ajuste em "' + (e.comando || '(sem comando)') + '" — ' +
+                   (e.motivo || 'sem motivo escrito'));
+          });
+          (d.l.descartes || []).forEach(function (e) {
+            t.push('- descartei "' + (e.comando || '(sem comando)') + '" — ' +
+                   (e.motivo || 'sem motivo escrito'));
+          });
+          t.push('');
+        });
+      } else {
+        t.push('', 'Nenhuma entrega foi recusada ainda: não há motivo escrito para ler.');
+      }
+      return t.join('\n');
+    });
+  }
+
   /** melhores caminhos: quem passa de primeira */
   function placarNa(onde, placar) {
     if (!placar || !placar.length) return;
@@ -1831,6 +1922,28 @@
       novo('td', null, null, l).textContent = p.ajustes;
       novo('td', null, null, l).textContent = p.descartadas;
       novo('td', null, null, l).textContent = p.taxa === null ? '—' : p.taxa + '%';
+    });
+
+    var pe = novo('div', 'apr-coach', null, onde);
+    var b = botao(pe, 'Pedir leitura ao Coach', 'acao principal');
+    var nota = novo('span', 'apr-coach-nota', null, pe);
+    if (!AGENTES.coach) {
+      b.disabled = true;
+      nota.textContent = 'o Coach de Agentes não está sentado no andar';
+      return;
+    }
+    nota.textContent = 'abre a mesa dele com o pedido escrito; quem manda é você';
+    b.addEventListener('click', function () {
+      b.disabled = true;
+      b.textContent = 'montando o pedido…';
+      montarPedidoDoCoach(placar).then(function (texto) {
+        fecharAprovacoes();
+        abrirMesa('coach', null, texto);
+      }, function () {
+        b.disabled = false;
+        b.textContent = 'Pedir leitura ao Coach';
+        nota.textContent = 'não consegui montar o pedido';
+      });
     });
   }
 
