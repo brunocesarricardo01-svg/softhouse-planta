@@ -1,22 +1,19 @@
 # SoftHouse — a planta
 
-O andar do SoftHouse em duas vistas: 15 salas numa grade de quatro por quatro,
-jardim no meio, 57 lugares e 22 agentes sentados.
+O andar do SoftHouse: 15 salas numa grade de quatro por quatro, jardim no
+meio, 57 lugares e 27 na equipe — 26 agentes e uma pessoa.
 
 **Ver:** <https://brunocesarricardo01-svg.github.io/softhouse-planta/>
 
 | | |
 |---|---|
 | [`index.html`](index.html) | A planta isométrica em CSS 3D (`rotateX(60deg) rotateZ(45deg)`), sem imagem: cada sala, mesa e pessoa é um elemento. |
-| [`escritorio-3d.html`](escritorio-3d.html) | O mesmo andar em 3D de verdade, com Three.js — geometria, luz direcional e sombra calculada. |
 
-As duas leem o mesmo `js/planta.js`. Mudar uma sala lá muda as duas telas: a
-planta é a fonte, as vistas só a desenham. O 3D converte na escala dela —
-40px de plano valem 1 metro, que é a malha da planta.
+Os dados ficam em `js/planta.js`, e a tela só os desenha: mudar uma sala lá
+muda o que se vê.
 
 Clique numa sala ou numa estação para abrir a ficha. Arraste para andar pelo
-andar; `+` e `−` aproximam. No 3D, as pílulas de setor levam a câmera até a
-sala.
+andar; `+` e `−` aproximam.
 
 Esta é a vitrine, estática: não há escritório atrás dela. Por isso os
 contadores que dependem do servidor — quantos agentes trabalhando, quantos

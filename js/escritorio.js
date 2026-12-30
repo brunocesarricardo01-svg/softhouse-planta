@@ -2543,9 +2543,10 @@
   montarPainel();
   montarBarra();
 
-  /* Quem chega pelo 3D vem com a sala no endereço (index.html#engenharia):
-     abre a conversa dela já de cara, que é o que o atalho de lá prometeu.
-     A conversa depende da API, então espera a sondagem responder. */
+  /* Link direto para uma sala: index.html#engenharia abre a conversa dela
+     já de cara. Nasceu como atalho da vista 3D, mas vale sozinho — é o
+     endereço que se manda para alguém. A conversa depende da API, então
+     espera a sondagem responder. */
   (function abrirOQueVeioNoEndereco() {
     var id = (location.hash || '').replace('#', '');
     if (!id) return;

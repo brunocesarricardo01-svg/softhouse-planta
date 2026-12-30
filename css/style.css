@@ -1378,18 +1378,6 @@ body {
 .sino-texto { grid-column: 1 / -1; color: var(--tinta-fraca); }
 
 /* O atalho para a vista 3D, na barra de cima. As duas leem a mesma planta. */
-.botao-3d {
-  font: 700 12.5px var(--fonte);
-  letter-spacing: .04em;
-  text-transform: uppercase;
-  text-decoration: none;
-  color: var(--champagne);
-  border: 1px solid rgba(216, 196, 154, .35);
-  border-radius: 999px;
-  padding: 7px 15px;
-  white-space: nowrap;
-}
-.botao-3d:hover { background: rgba(216, 196, 154, .12); color: #FFFDF9; }
 .botao-aprovacoes em {
   font: 600 11px var(--mono);
   font-style: normal;
