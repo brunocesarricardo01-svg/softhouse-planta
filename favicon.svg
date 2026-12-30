@@ -1,5 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <rect width="32" height="32" rx="7" fill="#2E6E64"/>
-  <path d="M16 7l9 5.2v7.6L16 25l-9-5.2v-7.6z" fill="#F7F6F3" opacity=".25"/>
-  <path d="M16 7l9 5.2L16 17.4 7 12.2z" fill="#F7F6F3"/>
+  <!-- A mesma marca da barra. Aqui as cores vão cravadas: um favicon é
+       carregado fora da página e não enxerga as variáveis do CSS. -->
+  <path d="M0 9A9 9 0 0 1 9 0h7v16H0z"    fill="#BCE8D7"/>
+  <path d="M16 0h7a9 9 0 0 1 9 9v7H16z"   fill="#123C36"/>
+  <path d="M0 16h16v16H9a9 9 0 0 1-9-9z"  fill="#087F6D"/>
+  <path d="M16 16h16v7a9 9 0 0 1-9 9h-7z" fill="#D8C7A3"/>
 </svg>

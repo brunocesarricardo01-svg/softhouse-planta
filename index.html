@@ -16,7 +16,16 @@
 
 <header class="topo">
   <div class="marca">
-    <div class="sigla" aria-hidden="true"><span></span></div>
+    <!-- Quatro quadrantes, cada um arredondado só no canto de fora. O
+         superior direito é Verde Floresta, a mesma cor da barra: ali ele
+         vira espaço negativo, e sobre fundo claro reaparece. As cores vêm
+         dos tokens, para a marca nunca descolar da paleta. -->
+    <svg class="sigla" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+      <path d="M0 9A9 9 0 0 1 9 0h7v16H0z"        fill="var(--menta)"/>
+      <path d="M16 0h7a9 9 0 0 1 9 9v7H16z"       fill="var(--midnight)"/>
+      <path d="M0 16h16v16H9a9 9 0 0 1-9-9z"      fill="var(--marca)"/>
+      <path d="M16 16h16v7a9 9 0 0 1-9 9h-7z"     fill="var(--champagne)"/>
+    </svg>
     <h1>SoftHouse</h1>
   </div>
 
