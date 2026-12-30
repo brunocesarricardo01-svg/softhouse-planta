@@ -103,16 +103,21 @@
       <button class="aba"       role="tab" data-aba="avisos"   aria-selected="false"><i class="ab-i" aria-hidden="true">&#128276;</i>Avisos</button>
     </nav>
 
-    <section class="pane ativa" id="pane-equipe"  role="tabpanel"></section>
-    <section class="pane"       id="pane-projetos" role="tabpanel"></section>
-    <section class="pane"       id="pane-salas"   role="tabpanel">
-      <nav id="lista" aria-label="Salas do escritório"></nav>
-    </section>
-    <section class="pane"       id="pane-agora"   role="tabpanel"></section>
-    <section class="pane"       id="pane-aprovar" role="tabpanel"></section>
-    <section class="pane"       id="pane-entregas" role="tabpanel"></section>
-    <section class="pane"       id="pane-contratar" role="tabpanel"></section>
-    <section class="pane"       id="pane-avisos"  role="tabpanel"></section>
+    <!-- As oito num embrulho só. É ele, com a fileira de abas, que viaja
+         para o painel grande quando você abre uma aba: assim trocar de aba
+         lá dentro continua sendo o mesmo código, sem saber onde está. -->
+    <div id="corpo-abas">
+      <section class="pane ativa" id="pane-equipe"  role="tabpanel"></section>
+      <section class="pane"       id="pane-projetos" role="tabpanel"></section>
+      <section class="pane"       id="pane-salas"   role="tabpanel">
+        <nav id="lista" aria-label="Salas do escritório"></nav>
+      </section>
+      <section class="pane"       id="pane-agora"   role="tabpanel"></section>
+      <section class="pane"       id="pane-aprovar" role="tabpanel"></section>
+      <section class="pane"       id="pane-entregas" role="tabpanel"></section>
+      <section class="pane"       id="pane-contratar" role="tabpanel"></section>
+      <section class="pane"       id="pane-avisos"  role="tabpanel"></section>
+    </div>
 
     <!-- A ficha fica FORA das abas, de propósito. Ela não é o conteúdo de
          nenhuma delas: é o resultado de clicar em alguma coisa — uma sala

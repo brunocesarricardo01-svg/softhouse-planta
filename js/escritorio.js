@@ -1211,7 +1211,7 @@
   }
 
   function abrirRecado(sala) {
-    fecharSistema(); fecharMesa(); fecharAprovacoes(); fecharRecado(); fecharSino(); fecharReuniao();
+    fecharSistema(); fecharMesa(); fecharAprovacoes(); fecharRecado(); fecharSino(); fecharReuniao(); fecharAbaGrande();
     focoAnterior = document.activeElement;
 
     var chaves = agentesDaSala(sala);
@@ -1415,7 +1415,7 @@
   }
 
   function abrirReuniao() {
-    fecharSistema(); fecharMesa(); fecharAprovacoes(); fecharRecado(); fecharSino();
+    fecharSistema(); fecharMesa(); fecharAprovacoes(); fecharRecado(); fecharSino(); fecharAbaGrande();
     fecharReuniao();
     focoAnterior = document.activeElement;
 
@@ -1608,7 +1608,7 @@
   }
 
   function abrirSino() {
-    fecharSistema(); fecharMesa(); fecharAprovacoes(); fecharRecado(); fecharSino(); fecharReuniao();
+    fecharSistema(); fecharMesa(); fecharAprovacoes(); fecharRecado(); fecharSino(); fecharReuniao(); fecharAbaGrande();
     focoAnterior = document.activeElement;
 
     var no = novo('div', 'mesao sino', null, cenario);
@@ -1795,7 +1795,7 @@
   }
 
   function abrirAprovacoes() {
-    fecharSistema(); fecharMesa(); fecharRecado(); fecharAprovacoes(); fecharSino(); fecharReuniao();
+    fecharSistema(); fecharMesa(); fecharRecado(); fecharAprovacoes(); fecharSino(); fecharReuniao(); fecharAbaGrande();
     focoAnterior = document.activeElement;
 
     var no = novo('div', 'mesao fila', null, cenario);
@@ -2495,7 +2495,7 @@
       if (!pane) return;
       b.type = 'button';
       abas[nome] = { botao: b, pane: pane };
-      b.addEventListener('click', function () { trocarAba(nome); });
+      b.addEventListener('click', function () { escolherAba(nome); });
     });
   }
 
@@ -2508,6 +2508,82 @@
       a.pane.classList.toggle('ativa', aceso);
     });
     pintarAba(nome);
+  }
+
+  /* ------------------------------------------------ a aba em tamanho ----
+
+     A coluna tem 340px. A Equipe tem 27 pessoas, a Projetos tem caminhos
+     de pasta inteiros, a Entregas tem textos. Nada disso se lê espremido.
+
+     Então a aba abre no painel grande, o mesmo das Aprovações. E não vai
+     sozinha: a fileira de abas vai junto, para trocar de aba lá dentro
+     sem precisar fechar e abrir de novo. Quem viaja é o embrulho inteiro
+     (#corpo-abas), então trocarAba continua o mesmo código, sem saber
+     onde está. */
+
+  var abaGrande = null;
+
+  var ROTULOS = { equipe: 'Equipe', projetos: 'Projetos', salas: 'Salas',
+                  agora: 'Agora', entregas: 'Entregas', contratar: 'Contratar' };
+
+  function escolherAba(nome) {
+    /* Aprovar e Avisos já têm painel inteiro, com filtros e decisão em
+       lote. Abrir um painel grande que contém um botão que abre outro
+       painel grande seria uma porta para outra porta. */
+    if (nome === 'aprovar') { abrirAprovacoes(); return; }
+    if (nome === 'avisos') { abrirSino(); return; }
+    trocarAba(nome);
+    if (abaGrande) tituloAbaGrande(nome);
+    else abrirAbaGrande(nome);
+  }
+
+  function tituloAbaGrande(nome) {
+    if (abaGrande && abaGrande.titulo) {
+      abaGrande.titulo.textContent = ROTULOS[nome] || nome;
+      abaGrande.no.setAttribute('aria-label', ROTULOS[nome] || nome);
+    }
+  }
+
+  function abrirAbaGrande(nome) {
+    var fileira = document.querySelector('.abas');
+    var corpo = document.getElementById('corpo-abas');
+    if (!fileira || !corpo) return;
+    fecharSistema(); fecharMesa(); fecharRecado(); fecharAprovacoes();
+    fecharSino(); fecharReuniao(); fecharAbaGrande();
+    focoAnterior = document.activeElement;
+
+    var no = novo('div', 'mesao aba-grande', null, cenario);
+    no.setAttribute('role', 'dialog');
+    no.setAttribute('aria-modal', 'true');
+
+    var topo = novo('div', 'mesao-topo', null, no);
+    var titulo = novo('strong', null, null, topo);
+    var acoes = novo('div', 'monitorao-acoes', null, topo);
+    botao(acoes, 'Fechar', 'acao').addEventListener('click', fecharAbaGrande);
+
+    /* Guardo onde cada um estava para devolver no mesmo lugar: o painel
+       da direita tem a ficha logo abaixo, e um appendChild cego jogaria
+       as abas para debaixo dela. */
+    abaGrande = { no: no, titulo: titulo,
+                  paiF: fileira.parentNode, voltaF: fileira.nextSibling,
+                  paiC: corpo.parentNode,   voltaC: corpo.nextSibling };
+    no.appendChild(fileira);
+    no.appendChild(corpo);
+    tituloAbaGrande(nome);
+    pintarAba(nome);
+  }
+
+  function fecharAbaGrande() {
+    if (!abaGrande) return;
+    var g = abaGrande;
+    abaGrande = null;
+    var fileira = document.querySelector('.abas');
+    var corpo = document.getElementById('corpo-abas');
+    if (fileira) g.paiF.insertBefore(fileira, g.voltaF);
+    if (corpo) g.paiC.insertBefore(corpo, g.voltaC);
+    g.no.remove();
+    trocarAba('agora');
+    if (focoAnterior && focoAnterior.focus) focoAnterior.focus();
   }
 
   /* Só a aba visível é repintada. As outras esperam a vez: repintar as
@@ -2918,7 +2994,9 @@
   montarAbas();
   montarPainel();
   montarBarra();
-  pintarAba('equipe');
+  /* A coluna abre no Agora: cabe nos 340px e diz quem está trabalhando.
+     As outras sete são para ler, e ler se faz no painel grande. */
+  trocarAba('agora');
 
   /* Link direto para uma sala: index.html#engenharia abre a conversa dela
      já de cara. Nasceu como atalho da vista 3D, mas vale sozinho — é o

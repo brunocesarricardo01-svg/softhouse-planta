@@ -1892,3 +1892,22 @@ body {
 }
 .dep.aceso .dep-acao:hover { filter: brightness(1.12); }
 .dep.aceso .dep-acao:focus-visible { outline: 3px solid var(--tinta); outline-offset: 1px; }
+
+/* --------------------------------------------- a aba em tamanho grande */
+/* A coluna tem 340px e a Equipe tem 27 pessoas. Aqui ela respira. */
+.mesao.aba-grande { display: flex; flex-direction: column; }
+/* O Fechar colava no título. A barra é flex com gap, e quem empurra o
+   botão para a direita nos outros painéis é um terceiro elemento no meio
+   (o endereço, o resumo da fila). Aqui só há título e botão, então o
+   empurrão tem de ser explícito. */
+.mesao.aba-grande .monitorao-acoes { margin-left: auto; }
+.mesao.aba-grande .abas { flex: 0 0 auto; margin: 0; padding: 0 14px; }
+/* Oito numa fileira só: aqui há largura, e duas fileiras seriam desperdício. */
+.mesao.aba-grande .aba { flex: 1 0 12.5%; font-size: 10.5px; padding: 10px 2px 9px; }
+.mesao.aba-grande .aba .ab-i { font-size: 17px; }
+.mesao.aba-grande #corpo-abas {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 4px 18px 18px;
+}
+.mesao.aba-grande .pane { padding-top: 10px; }
+/* As listas em duas colunas, já que a largura permite. */
+.mesao.aba-grande .busca { max-width: 380px; }
