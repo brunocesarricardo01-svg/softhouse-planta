@@ -618,7 +618,9 @@
 
     var acoes = novo('div', 'monitorao-acoes', null, topo);
     var esp = botao(acoes, s.embutir === 'espelho' ? 'Sem espelho' : 'Pelo espelho', 'acao fraca');
-    esp.title = 'Use o espelho quando o painel não aparecer aqui dentro';
+    esp.title = 'O espelho serve quando o painel não aparece aqui dentro. '
+              + 'Mas ele troca o endereço da página, e uma API que confere a '
+              + 'origem pode recusar o sistema depois disso.';
     esp.addEventListener('click', function () {
       esp.disabled = true;
       SISTEMAS.embutir(s.id, s.embutir === 'espelho' ? 'dentro' : 'espelho')
@@ -634,7 +636,17 @@
     quadro.title = s.nome;
     quadro.src = alvo;
 
-    if (s.embutir !== 'espelho') {
+    /* As duas dicas são o avesso uma da outra, e cada uma só aparece no modo
+       em que serve. O espelho tem um custo que não é óbvio: ele serve a página
+       de OUTRO endereço, então um sistema que conversa com uma API separada
+       passa a chamá-la de uma origem que ela não conhece. A API recusa, a
+       resposta nunca chega, e a tela fica num "carregando" eterno — que não
+       tem cara de permissão negada, tem cara de lentidão. */
+    if (s.embutir === 'espelho') {
+      novo('p', 'monitorao-dica', null, no).textContent =
+        'Travado em "carregando"? Pelo espelho a página troca de endereço, e a ' +
+        'API do sistema pode recusar a origem nova. Tente "Sem espelho".';
+    } else {
       novo('p', 'monitorao-dica', null, no).textContent =
         'Quadro em branco? Esse sistema recusa iframe — tente "Pelo espelho".';
     }
