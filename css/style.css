@@ -491,11 +491,12 @@ body {
   flex: 1 1 280px;
   max-width: 340px;
   min-width: 0;
-  /* O padding saiu daqui e foi para dentro de cada aba: a fileira de
-     abas precisa encostar nas bordas, senão o sublinhado da ativa fica
-     flutuando no meio do nada. */
   padding: 0 24px 16px 0;
-  display: flex; flex-direction: column; min-height: 0;
+  /* NÃO transformar isto numa coluna flex. Eu tentei, e a ficha da sala
+     — que tem 300px e fica logo abaixo — esmagou a aba aberta até 12px
+     de altura para 145px de conteúdo: a pessoa clicava em Aprovar e não
+     aparecia nada. Em bloco, cada parte cresce com o que tem dentro e
+     quem rola é a página. */
 }
 
 /* ---------------------------------------------------- painel em abas */
@@ -523,7 +524,9 @@ body {
   background: var(--marca); color: #FFFFFF;
 }
 
-.pane { display: none; min-height: 0; overflow-y: auto; padding: 12px 0 0; }
+/* Sem overflow e sem min-height: era isso que deixava a aba encolher até
+   nada em vez de empurrar a ficha para baixo. */
+.pane { display: none; padding: 12px 0 0; }
 .pane.ativa { display: block; }
 .pane-vazio {
   margin: 10px 2px; font: 400 12.5px/1.6 var(--fonte); color: var(--tinta-fraca);
