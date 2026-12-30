@@ -586,9 +586,14 @@
   var painelAberto = null;
   var focoAnterior = null;
 
-  function abrirSistema(s) {
+  /* `aoLado` é a diferença entre ver a tela e conversar sobre ela. Antes o
+     quadro fechava a mesa, então você lia o que o agente disse OU olhava o
+     que ele fez, nunca os dois — e julgar layout de memória não funciona.
+     Aberto pela mesa, cada um fica com metade do palco. */
+  function abrirSistema(s, aoLado) {
     if (!s) return;
-    fecharMesa(); fecharSino(); fecharReuniao();
+    if (!aoLado) fecharMesa();
+    fecharSino(); fecharReuniao();
     if (s.embutir === false) { window.open(s.url, '_blank', 'noopener'); return; }
     var alvo = s.urlEmbutida || s.url;
     if (!alvo) return;
@@ -599,7 +604,10 @@
 
     var no = novo('div', 'monitorao', null, cenario);
     no.setAttribute('role', 'dialog');
-    no.setAttribute('aria-modal', 'true');
+    /* Ao lado da mesa ele não é modal: os dois são usados juntos, e dizer
+       aria-modal aqui esconderia a conversa de quem navega por leitor. */
+    if (!aoLado) no.setAttribute('aria-modal', 'true');
+    if (aoLado) { no.classList.add('ao-lado'); if (mesaAberta) mesaAberta.no.classList.add('com-quadro'); }
     no.setAttribute('aria-label', s.nome);
 
     var topo = novo('div', 'monitorao-topo', null, no);
@@ -631,15 +639,16 @@
         'Quadro em branco? Esse sistema recusa iframe — tente "Pelo espelho".';
     }
 
-    painelAberto = { id: s.id, no: no };
+    painelAberto = { id: s.id, no: no, quadro: quadro, base: alvo, aoLado: !!aoLado };
     document.addEventListener('keydown', aoTeclarNoPainel);
-    acoes.lastChild.focus();
+    if (!aoLado) acoes.lastChild.focus();
   }
 
   function fecharSistema() {
     if (!painelAberto) return;
     painelAberto.no.remove();
     painelAberto = null;
+    if (mesaAberta) mesaAberta.no.classList.remove('com-quadro');
     document.removeEventListener('keydown', aoTeclarNoPainel);
     if (focoAnterior && focoAnterior.focus) focoAnterior.focus();
     focoAnterior = null;
@@ -660,6 +669,43 @@
     ['editar',   'Editar',   'pode escrever e alterar arquivo, mas não roda comando.'],
     ['rodar',    'Rodar',    'pode rodar comando: subir serviço, instalar, git. Use sabendo o que pediu.']
   ];
+
+  /* ------------------------------------- do arquivo mexido para a tela
+
+     O agente diz em que arquivo mexeu — a linha de ferramenta chega como
+     "Edit · .../src/routes/(shell)/fiscal/+page.svelte". Num projeto
+     SvelteKit a pasta É a rota, então dá para saber que tela ele mexeu sem
+     perguntar nada a ninguém: tira tudo até src/routes, joga fora os grupos
+     entre parênteses (que não viram endereço) e o +page.svelte do fim.
+
+     Só vale para arquivo de rota. Um componente solto em lib/ aparece em
+     muitas telas e adivinhar qual mostrar seria chute — nesses o quadro
+     fica onde está. */
+  function rotaDoArquivo(caminho) {
+    var m = String(caminho || '').replace(/\\/g, '/').match(/\/src\/routes\/(.*)$/);
+    if (!m) return null;
+    var resto = m[1];
+    if (!/\+page\.(svelte|ts|js)$/.test(resto)) return null;
+    return '/' + resto
+      .replace(/\/?\+page\.(svelte|ts|js)$/, '')
+      .split('/')
+      .filter(function (p) { return p && !/^\(.*\)$/.test(p); })
+      .join('/');
+  }
+
+  /* O caminho que uma linha de ferramenta cita, e só quando ela ESCREVE.
+     A faixa diz "mexeu nesta tela": um Read cairia ali e diria uma coisa que
+     não aconteceu — ele passou os olhos, não mudou nada. Ler vinte arquivos
+     para mudar um encheria a faixa de telas intactas. */
+  var ESCREVEM = /^(Edit|Write|MultiEdit|NotebookEdit)\b/;
+  function arquivoDaLinha(texto) {
+    var t = String(texto || '');
+    if (!ESCREVEM.test(t)) return null;
+    var i = t.indexOf(' · ');
+    if (i < 0) return null;
+    var resto = t.slice(i + 3);
+    return /[\\/]/.test(resto) ? resto : null;
+  }
 
   var mesaAberta = null;    // { chave, no, vistas, relogio }
 
@@ -698,11 +744,18 @@
     novo('strong', null, null, topo).textContent = ag.nome;
     var onde2 = novo('span', 'endereco', null, topo);
     var acoesTopo = novo('div', 'monitorao-acoes', null, topo);
+    var verTela = botao(acoesTopo, 'Ver a tela', 'acao fraca');
+    verTela.hidden = true;
+    verTela.title = 'Abre o sistema ao lado, sem fechar a conversa';
+    verTela.addEventListener('click', function () { chamarQuadro(); });
+
     var limpar = botao(acoesTopo, 'Recomeçar', 'acao fraca');
     limpar.title = 'Esquece a conversa e começa uma sessão nova';
     botao(acoesTopo, 'Fechar', 'acao').addEventListener('click', fecharMesa);
 
     var fita = novo('div', 'mesao-fita', null, no);
+    var faixaTelas = novo('div', 'mesao-telas', null, no);
+    faixaTelas.hidden = true;
 
     var pe = novo('form', 'mesao-pe', null, no);
     var campo = novo('textarea', 'mesao-campo', null, pe);
@@ -764,7 +817,69 @@
     });
 
     mesaAberta = { chave: chave, no: no, vistas: 0, relogio: null, fita: fita,
-                   modoPosto: false, ultimaDeAgente: false, voz: voz };
+                   modoPosto: false, ultimaDeAgente: false, voz: voz,
+                   telas: [], pensavaAntes: false };
+
+    /* Leva o quadro para a tela, recarregando: o vite já troca o que mudou
+       sozinho, mas uma rota nova só existe depois que ele a compila, e aí
+       recarregar é o que faz a tela aparecer. */
+    function levarQuadroA(rota) {
+      if (!painelAberto || !painelAberto.quadro || !painelAberto.base) return;
+      var fim = painelAberto.base.replace(/\/+$/, '') + rota;
+      painelAberto.quadro.src = fim;
+      var e = painelAberto.no.querySelector('.endereco');
+      if (e) e.textContent = fim;
+    }
+
+    /* As telas que ele mexeu nesta corrida, sem repetir, na ordem. */
+    function anotarTela(linha) {
+      var rota = rotaDoArquivo(arquivoDaLinha(linha));
+      if (!rota || mesaAberta.telas.indexOf(rota) >= 0) return;
+      mesaAberta.telas.push(rota);
+      pintarTelas();
+    }
+
+    /* Uma linha de botões: as telas que ele mexeu, na ordem. Clicar leva o
+       quadro até lá. Fica escondida enquanto não houver nenhuma, para a
+       mesa de quem não mexe em tela continuar igual ao que era. */
+    function pintarTelas() {
+      faixaTelas.textContent = '';
+      if (!mesaAberta.telas.length) { faixaTelas.hidden = true; return; }
+      faixaTelas.hidden = false;
+      novo('span', 'mesao-telas-rotulo', null, faixaTelas).textContent =
+        mesaAberta.telas.length === 1 ? 'mexeu nesta tela:' : 'mexeu nestas telas:';
+      mesaAberta.telas.forEach(function (rota) {
+        var b = botao(faixaTelas, rota === '/' ? '/ (início)' : rota, 'acao fraca');
+        b.addEventListener('click', function () {
+          if (!painelAberto) chamarQuadro(rota); else levarQuadroA(rota);
+        });
+      });
+    }
+
+    /* Abre o quadro ao lado. Se o sistema estiver desligado, sobe primeiro —
+       é o caso normal, já que ninguém deixa o vite rodando o dia todo. */
+    function chamarQuadro(rota) {
+      var s = SISTEMAS.porId(chave);
+      if (!s || !s.url) return;
+      function mostrar() {
+        abrirSistema(SISTEMAS.porId(chave), true);
+        if (rota) levarQuadroA(rota);
+        else if (mesaAberta.telas.length) levarQuadroA(mesaAberta.telas[mesaAberta.telas.length - 1]);
+      }
+      if (s.estado === 'no ar') return mostrar();
+      verTela.disabled = true;
+      verTela.textContent = 'subindo a tela…';
+      SISTEMAS.ligar(chave).then(function () {
+        return SISTEMAS.esperarSubir(chave, 60);
+      }).then(SISTEMAS.atualizar).then(function () {
+        verTela.disabled = false;
+        verTela.textContent = 'Ver a tela';
+        mostrar();
+      }, function () {
+        verTela.disabled = false;
+        verTela.textContent = 'Ver a tela';
+      });
+    }
 
     function pintar(d) {
       if (!d || !d.ok) return;
@@ -772,6 +887,7 @@
         escreverLinha(fita, l);
         if (l.quem === 'agente' && l.tipo === 'texto') mesaAberta.ultimaDeAgente = true;
         if (l.quem === 'voce') mesaAberta.ultimaDeAgente = false;
+        if (l.tipo === 'ferramenta') anotarTela(l.texto);
       });
       mesaAberta.vistas = d.total;
       fita.scrollTop = fita.scrollHeight;
@@ -784,6 +900,22 @@
         }
       }
       var pensando = d.estado === 'pensando';
+
+      /* O quadro só se mexe quando ele PARA. Mudar a tela no meio do trabalho
+         é mostrar meia alteração e piscar a cada arquivo salvo; e o julgamento
+         é sobre a entrega, não sobre o caminho até ela. */
+      if (mesaAberta.pensavaAntes && !pensando && mesaAberta.telas.length) {
+        if (painelAberto && painelAberto.aoLado) {
+          levarQuadroA(mesaAberta.telas[mesaAberta.telas.length - 1]);
+        }
+      }
+      mesaAberta.pensavaAntes = pensando;
+
+      /* O botão só existe para quem tem tela: num agente de pasta não há
+         sistema para abrir, e um botão que não faz nada é pior que nenhum. */
+      var sis = SISTEMAS.porId(chave);
+      verTela.hidden = !(sis && sis.url && sis.tipo === 'local');
+
       enviar.disabled = pensando;
       campo.disabled = pensando;
       parar.hidden = !pensando;

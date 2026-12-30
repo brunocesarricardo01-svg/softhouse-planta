@@ -768,6 +768,48 @@ body {
 .monitorao-acoes .acao.fraca { color: #C3CAD1; }
 .monitorao-acoes .acao.fraca:hover { background: rgba(255, 255, 255, .12); color: #FFFFFF; }
 .monitorao-quadro { flex: 1; width: 100%; border: 0; background: #FFFFFF; }
+
+/* ------------------------------------------- a mesa e o quadro, juntos
+
+   Julgar layout de memória não funciona: você precisa ler o que o agente
+   disse e olhar a tela que ele mexeu ao mesmo tempo. Então os dois dividem
+   o palco ao meio, com a conversa à esquerda e a tela à direita — o lado em
+   que a tela fica é o mesmo lado para onde você olha depois de ler.
+
+   Em tela estreita não cabe meio a meio: aí empilham, conversa em cima. */
+.mesao.com-quadro  { right: calc(50% + 7px); }
+.monitorao.ao-lado { left:  calc(50% + 7px); }
+
+/* Pela metade a mesa fica estreita, e o que era uma linha confortável vira
+   uma palavra por linha. Nenhum dos dois rodapés precisa caber de uma vez:
+   deixá-los quebrar em blocos é mais legível do que espremer. */
+.mesao.com-quadro .mesao-topo    { flex-wrap: wrap; row-gap: 6px; }
+.mesao.com-quadro .mesao-opcoes  { flex-wrap: wrap; row-gap: 8px; align-items: center; }
+.mesao.com-quadro .mesao-opcoes > * { flex: 0 0 auto; }
+.mesao.com-quadro .mesao-explica { flex: 1 1 100%; order: 9; }
+.monitorao.ao-lado .monitorao-topo { flex-wrap: wrap; row-gap: 6px; }
+.monitorao.ao-lado .endereco {
+  flex: 1 1 100%; order: 9;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+@media (max-width: 1000px) {
+  .mesao.com-quadro  { right: 14px; bottom: calc(50% + 7px); }
+  .monitorao.ao-lado { left: 14px; top: calc(50% + 7px); }
+}
+
+/* as telas que o agente mexeu nesta conversa */
+.mesao-telas {
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  padding: 8px 16px;
+  border-top: 1px solid var(--borda);
+  background: var(--fundo);
+}
+.mesao-telas-rotulo {
+  font: 400 12px/1.5 var(--fonte); color: var(--tinta-fraca);
+  margin-right: 2px;
+}
+.mesao-telas .acao { font-family: var(--mono); font-size: 11.5px; padding: 3px 9px; }
 .monitorao-dica {
   margin: 0;
   padding: 8px 16px;
