@@ -934,6 +934,15 @@
     function olhar() {
       MESA.estado(chave, mesaAberta && mesaAberta.vistas).then(function (d) {
         if (!mesaAberta || mesaAberta.chave !== chave) return;
+        /* Com o servidor fora, a mesa continuava com cara de viva: dava
+           para escrever e apertar Enviar, e só então vinha o erro. Dizer
+           antes poupa a tentativa. A nota dura 8s e a sondagem volta a
+           cada 2,5s, então ela fica de pé enquanto o problema durar. */
+        if (d && d.fora) { nota(d.motivo); enviar.disabled = true; }
+        /* Não religo o botão aqui: o pintar já faz enviar.disabled =
+           pensando a cada sondagem que dá certo. Quando o servidor
+           voltar, ele restaura sozinho, e duas mãos no mesmo botão
+           acabam discordando. */
         pintar(d);
         var espera = d && d.estado === 'pensando' ? 600 : 2500;
         mesaAberta.relogio = setTimeout(olhar, espera);

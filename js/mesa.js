@@ -11,10 +11,24 @@
    =========================================================== */
 var MESA = (function () {
 
+  /* Engolir toda falha e devolver null fazia a mesa dizer "não consegui
+     mandar o comando" tanto quando o servidor recusava quanto quando ele
+     simplesmente não estava no ar. São problemas diferentes, com soluções
+     diferentes, e quem lê precisa saber qual é: um se resolve reabrindo o
+     escritório, o outro não. */
   function pedir(url, opcoes) {
     return fetch(url, opcoes)
-      .then(function (r) { return r.json(); })
-      .catch(function () { return null; });
+      .then(function (r) {
+        return r.json().catch(function () {
+          return { ok: false, motivo: 'o escritório respondeu algo que não é '
+                   + 'resposta (HTTP ' + r.status + ')' };
+        });
+      })
+      .catch(function () {
+        return { ok: false, fora: true, motivo: 'o escritório não está no ar: '
+                 + 'a página continua aberta, mas o servidor por trás parou. '
+                 + 'Reabra o SoftHouse e mande de novo.' };
+      });
   }
 
   function post(url, corpo) {
