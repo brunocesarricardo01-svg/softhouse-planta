@@ -2,17 +2,19 @@
 :root {
   /* A paleta é a do GFI — Midnight, Deep Emerald, Champagne, Warm Ivory — para
      os dois escritórios se reconhecerem como da mesma casa. */
-  --midnight:  #102A2B;
-  --emerald:   #006B5E;
-  --emerald-f: #0A4F47;
-  --champagne: #D8C49A;
-  --ivory:     #F5F2EA;
+  --midnight:  #123C36;   /* Verde Floresta */
+  --emerald:   #087F6D;   /* Esmeralda */
+  --emerald-f: #0A5F52;   /* Esmeralda fechada, derivada */
+  --champagne: #D8C7A3;   /* Areia */
+  --ivory:     #F6F5EF;   /* Marfim */
+  --menta:     #BCE8D7;   /* a unica cor nova da identidade */
+  --grafite:   #202C2A;   /* segundo escuro, mais neutro que o verde */
 
-  --fundo: #F5F2EA;
-  --tinta: #102A2B;
+  --fundo: #F6F5EF;
+  --tinta: #123C36;
   --tinta-media: #2C4544;
   --tinta-fraca: #5B6E6C;
-  --marca: #006B5E;
+  --marca: #087F6D;
   --ok: #0F8A5F;
   --subindo: #B5790A;
   --caiu: #B2493E;
@@ -26,12 +28,12 @@
      passa por cima e o andar inteiro se lê de uma vez. As antigas eram blocos
      de grafite que escondiam metade das salas do fundo. */
   --parede-topo: #EFE9D8;       /* o topo é claro; o verde é só o fio da borda */
-  --parede-fio: #0A4F47;        /* o fio que corre no alto, como no GFI */
+  --parede-fio: #0A5F52;        /* o fio que corre no alto da parede */
   --parede-escura: #E8E1D0;     /* face que a câmera vê por fora */
   --parede-clara: #FFFDF9;      /* face que a câmera vê por dentro */
   --vidro: #CBDED6;
   --porta-clara: #E6DFCE;
-  --porta-escura: #0A4F47;
+  --porta-escura: #0A5F52;
   --baia: #DCD3BF;              /* painel de baia */
   --baia-topo: #CBC0A8;
 
@@ -43,11 +45,11 @@
   --folha-g: #27593F;
   --vaso: #9A8E76;
   --jardim: #D7E2CC;
-  --deck: #D8C49A;
+  --deck: #D8C7A3;
   --deck-base: #BFA87E;
 
-  --fonte: "Barlow Semi Condensed", Barlow, "Segoe UI", system-ui, sans-serif;
-  --titulo: Barlow, "Segoe UI", system-ui, sans-serif;
+  --fonte: Inter, "Segoe UI", system-ui, sans-serif;
+  --titulo: Manrope, Inter, "Segoe UI", system-ui, sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
 }
 
@@ -506,18 +508,24 @@ body {
 }
 .painel .grupo:first-child { margin-top: 0; }
 
+/* Folga de 8px no rótulo: o Inter é mais largo que o Barlow Semi
+   Condensed que havia aqui, e dois setores passaram a quebrar em duas
+   linhas. Não fui atrás do último pixel de propósito — acertar o padding
+   para caber exatamente "Segurança e Governança" quebra no dia em que
+   alguém renomear o setor. Nome comprido quebra em duas linhas, e tudo
+   bem: "Operações e Sucesso do Cliente" já quebrava antes. */
 .item {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   width: 100%;
   min-height: 44px;
-  padding: 8px 12px;
+  padding: 8px 10px;
   margin-bottom: 2px;
   border: 0;
   border-radius: 9px;
   background: transparent;
-  font: 500 13.5px var(--fonte);
+  font: 500 13px var(--fonte);   /* 13,5 era medida de fonte condensada */
   color: var(--tinta);
   text-align: left;
   cursor: pointer;
