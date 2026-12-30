@@ -969,11 +969,27 @@
     });
 
     parar.addEventListener('click', function () { MESA.parar(chave); });
+    /* Apagar e não dizer nada é, numa conversa vazia, idêntico a não
+       funcionar: foi exatamente assim que isto apareceu aqui. A nota some
+       sozinha depois de oito segundos. */
+    var notaFora = null;
+    function nota(texto) {
+      clearTimeout(notaFora);
+      var p = fita.querySelector('.mesao-nota');
+      if (!p) { p = novo('p', 'mesao-nota'); fita.insertBefore(p, fita.firstChild); }
+      p.textContent = texto;
+      notaFora = setTimeout(function () { if (p.parentNode) p.remove(); }, 8000);
+    }
+
     limpar.addEventListener('click', function () {
+      limpar.disabled = true;
       MESA.limpar(chave).then(function () {
         fita.innerHTML = '';
         mesaAberta.vistas = 0;
-      });
+        nota('Conversa esquecida. O próximo pedido começa do zero, sem nada do que foi dito antes.');
+      }, function (e) {
+        nota('Não deu para esquecer a conversa: ' + (e && e.message ? e.message : e));
+      }).then(function () { limpar.disabled = false; });
     });
 
     /* Um pedido montado por outra tela (o Coach, lendo a fila). Mesmo

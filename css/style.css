@@ -688,7 +688,16 @@ body {
 .acao[disabled] { opacity: .5; cursor: default; }
 .acao.principal { background: var(--marca); color: #FFFFFF; box-shadow: none; }
 .acao.principal:hover { background: #26594F; }
-.acao.fraca { background: none; box-shadow: none; color: var(--tinta-fraca); padding: 9px 10px; }
+/* Sem contorno e em tinta fraca, o botão secundário ficava igual a um
+   desabilitado (que é só opacity: .5): a pessoa lia "Ver a tela" e
+   "Recomeçar" como desligados e nem tentava clicar. O contorno diz que é
+   botão; a falta de fundo branco continua dizendo que é o secundário. */
+.acao.fraca {
+  background: none;
+  box-shadow: 0 0 0 1px var(--borda);
+  color: var(--tinta-media);
+  padding: 9px 12px;
+}
 .acao.fraca:hover { background: #E3E5E8; color: var(--tinta); }
 
 .form-sistema { display: grid; gap: 10px; margin-top: 14px; }
@@ -765,8 +774,12 @@ body {
 }
 .monitorao-acoes { display: flex; gap: 6px; flex: none; }
 .monitorao-acoes .acao { padding: 7px 13px; font-size: 12.5px; }
-.monitorao-acoes .acao.fraca { color: #C3CAD1; }
-.monitorao-acoes .acao.fraca:hover { background: rgba(255, 255, 255, .12); color: #FFFFFF; }
+/* Aqui havia cor cinza-claro e branco no hover: sobras de quando esta
+   barra era escura de verdade. Com as cores do GFI ela virou #E8E1D0, um
+   bege claro — o nome --parede-escura é da face da parede no desenho
+   isométrico, não da interface. O resultado era um botão quase invisível
+   que SUMIA sob o cursor, justo quando a pessoa ia clicar. Sem estas duas
+   linhas vale o .acao.fraca normal, que tem contraste. */
 .monitorao-quadro { flex: 1; width: 100%; border: 0; background: #FFFFFF; }
 
 /* ------------------------------------------- a mesa e o quadro, juntos
@@ -1729,4 +1742,16 @@ body {
   background:
     repeating-conic-gradient(rgba(16, 42, 43, .05) 0% 25%, transparent 0% 50%) 0 0 / 44px 44px,
     #A8C08C;
+}
+
+/* O Recomeçar apagava a conversa e não dizia nada. Numa conversa vazia,
+   fazer o trabalho certo sem dar sinal nenhum é indistinguível de estar
+   quebrado. */
+.mesao-nota {
+  margin: 0;
+  padding: 10px 16px;
+  font: 400 13px/1.5 var(--fonte);
+  color: var(--tinta-media);
+  background: var(--sala);
+  border-bottom: 1px solid var(--borda);
 }
