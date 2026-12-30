@@ -1049,7 +1049,14 @@ body {
   display: flex;
   align-items: center;
   gap: 9px;
+  row-gap: 8px;
   margin-top: 9px;
+  /* Sem isto a fileira não quebra: faltando espaço, os botões ficam do
+     tamanho que são e quem paga é a dica do modo, que tem flex:1 e encolhe
+     até ZERO. O texto não some junto — ele desce uma palavra por linha e
+     vira uma tirinha vertical de 124px de altura. Medido numa janela de
+     578px, mas já estraga a 980. */
+  flex-wrap: wrap;
 }
 .mesao-modo {
   padding: 6px 9px;
@@ -1065,6 +1072,15 @@ body {
   font: 400 11.5px/1.35 var(--fonte);
   color: var(--tinta-fraca);
 }
+/* Janela estreita: a dica desce inteira para a própria linha, em vez de ser
+   espremida entre os botões. É exatamente o que a mesa já faz quando o quadro
+   está aberto (.mesao.com-quadro, mais acima) — aqui o gatilho é a janela, não
+   o quadro. O order:9 joga ela para depois dos botões, senão a quebra deixaria
+   o seletor sozinho numa linha e o resto embaixo. */
+@media (max-width: 1100px) {
+  .mesao-explica { flex: 1 1 100%; order: 9; }
+}
+
 .mesao-dificil {
   display: flex;
   align-items: center;
