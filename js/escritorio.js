@@ -1884,6 +1884,16 @@
           corpoFila.innerHTML = '';
           encherFiltroAgentes(d.entregas);
           var pend = APROVACOES.quantasEsperam();
+          /* O selo da aba também, e é aqui que ele PRECISA ser atualizado.
+             Quem o mantém é conferirFila, de 6 em 6 segundos — mas a ronda
+             pula enquanto este painel está aberto, de propósito, para não
+             redesenhar a lista embaixo de quem está lendo. Só que é aqui
+             dentro que você decide: sem esta linha você aprova, o painel
+             continua aberto, e a aba fica dizendo que tem entrega esperando
+             quando não tem mais. Medido: preso 12,5s e sem sinal de limpar.
+             carregar() é o fim dos cinco caminhos de decisão, então uma
+             linha aqui cobre aprovar, ajuste e descarte, um e em lote. */
+          marcarAba('aprovar', pend || 0);
           resumoFila.textContent = pend ? pend + ' esperando você' : 'nada esperando você';
           abaPend.textContent = 'Pendentes' + (pend ? ' · ' + pend : '');
           if (filaAberta.aba === 'historico') placarNa(corpoFila, d.placar);
