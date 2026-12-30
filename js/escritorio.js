@@ -2354,6 +2354,21 @@
         if (temApi) abrirRecado(s);         // e abre a conversa
       });
 
+      /* A ação do setor, à mostra. Ela já existia — clicar no nome abre a
+         conversa da sala — mas ninguém descobre o que não vê. É o
+         "Apurar empresa" do GFI: o verbo daquele setor, escrito. Só
+         aparece no setor escolhido, senão vira dez botões na faixa. */
+      if (temApi) {
+        var acao = novo('button', 'dep-acao', null, cartao);
+        acao.type = 'button';
+        acao.textContent = 'Falar com a ' + (s.curto || s.nome);
+        acao.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          selecionar(s.id);
+          abrirRecado(s);
+        });
+      }
+
       var fila = novo('div', 'dep-gente', null, cartao);
       gente.slice(0, 3).forEach(function (e) {
         var ag = AGENTES[e[2]];
@@ -2405,8 +2420,11 @@
   var caixaAgora = null;
 
   function montarAgora() {
-    novo('h2', 'grupo', null, lista).textContent = 'Agora';
-    caixaAgora = novo('div', 'agora', null, lista);
+    var p = abas.agora && abas.agora.pane;
+    if (!p) return;
+    var cab = novo('div', 'pane-cab', null, p);
+    novo('h3', null, null, cab).textContent = 'Agora';
+    caixaAgora = novo('div', 'agora', null, p);
     pintarAgora({});
   }
 
@@ -2454,17 +2472,302 @@
     });
   }
 
+  /* ===================================================== painel em abas
+
+     A direita era uma coluna só: lista de salas, ficha e três textos
+     fixos empilhados — e o resto das funções espalhado em botões do topo
+     e no fim da lista. Para achar um agente era preciso entrar sala por
+     sala; são quinze.
+
+     A forma vem do GFI, que já resolveu isto: oito abas, ícone em cima do
+     rótulo, quatro por linha. Cada aba é um lugar de trabalho.
+
+     Seis delas só juntam o que já existia. Duas são novas: Equipe, com
+     todo mundo num lugar e busca, e Projetos, que é onde o trabalho de
+     verdade mora. */
+
+  var abas = {};
+
+  function montarAbas() {
+    document.querySelectorAll('.aba').forEach(function (b) {
+      var nome = b.dataset.aba;
+      var pane = document.getElementById('pane-' + nome);
+      if (!pane) return;
+      b.type = 'button';
+      abas[nome] = { botao: b, pane: pane };
+      b.addEventListener('click', function () { trocarAba(nome); });
+    });
+  }
+
+  function trocarAba(nome) {
+    if (!abas[nome]) return;
+    Object.keys(abas).forEach(function (k) {
+      var a = abas[k], aceso = (k === nome);
+      a.botao.classList.toggle('ativa', aceso);
+      a.botao.setAttribute('aria-selected', aceso ? 'true' : 'false');
+      a.pane.classList.toggle('ativa', aceso);
+    });
+    pintarAba(nome);
+  }
+
+  /* Só a aba visível é repintada. As outras esperam a vez: repintar as
+     oito a cada seis segundos seria trabalho jogado fora, e apagaria o
+     que a pessoa escreveu na busca. */
+  function pintarAba(nome) {
+    if (nome === 'equipe') pintarEquipe();
+    else if (nome === 'projetos') pintarProjetos();
+    else if (nome === 'aprovar') pintarAprovar();
+    else if (nome === 'entregas') pintarEntregas();
+    else if (nome === 'avisos') pintarAvisos();
+  }
+
+  function abaVisivel() {
+    var achou = null;
+    Object.keys(abas).forEach(function (k) {
+      if (abas[k].pane.classList.contains('ativa')) achou = k;
+    });
+    return achou;
+  }
+
+  /** marca uma aba com um número, como "Aprovar 3" */
+  function marcarAba(nome, quantos) {
+    var b = abas[nome] && abas[nome].botao;
+    if (!b) return;
+    var e = b.querySelector('em');
+    if (!quantos) { if (e) e.remove(); return; }
+    if (!e) { e = novo('em'); b.appendChild(e); }
+    e.textContent = quantos;
+  }
+
+  /* --------------------------------------------------------- Equipe --- */
+  /* Quem senta no andar, lido da própria planta: a verdade de quem
+     trabalha aqui são as estações ocupadas, não uma segunda lista que
+     alguém teria de lembrar de atualizar. */
+
+  function equipeSentada() {
+    var fora = [];
+    SALAS.forEach(function (s) {
+      (s.estacoes || []).forEach(function (e) {
+        if (e[2] && AGENTES[e[2]]) fora.push({ chave: e[2], sala: s.nome, cor: s.cor });
+      });
+    });
+    return fora;
+  }
+
+  var buscaEquipe = '', filtroEquipe = 'todos', listaEquipe = null, contaEquipe = null;
+
+  function pintarEquipe() {
+    var p = abas.equipe.pane;
+    if (!listaEquipe || !p.firstChild) {
+      p.textContent = '';
+      var cab = novo('div', 'pane-cab', null, p);
+      novo('h3', null, null, cab).textContent = 'Equipe';
+      contaEquipe = novo('span', null, null, cab);
+
+      var campo = novo('input', 'busca', null, p);
+      campo.type = 'search';
+      campo.placeholder = 'buscar por nome, função ou sala…';
+      campo.setAttribute('aria-label', 'Buscar agente');
+      campo.addEventListener('input', function () {
+        buscaEquipe = campo.value.trim().toLowerCase();
+        encherEquipe();
+      });
+
+      var chips = novo('div', 'fichas', null, p);
+      [['todos', 'todos'], ['trabalhando', 'trabalhando'], ['parados', 'parados']]
+        .forEach(function (c) {
+          var f = novo('button', 'ficha' + (c[0] === filtroEquipe ? ' ativa' : ''), null, chips);
+          f.type = 'button';
+          f.textContent = c[1];
+          f.addEventListener('click', function () {
+            filtroEquipe = c[0];
+            chips.querySelectorAll('.ficha').forEach(function (o) { o.classList.remove('ativa'); });
+            f.classList.add('ativa');
+            encherEquipe();
+          });
+        });
+
+      listaEquipe = novo('div', null, null, p);
+    }
+    encherEquipe();
+  }
+
+  function encherEquipe() {
+    if (!listaEquipe) return;
+    listaEquipe.textContent = '';
+    var trabalhando = acesas || {};
+    var todos = equipeSentada().filter(function (x) {
+      var a = AGENTES[x.chave];
+      if (filtroEquipe === 'trabalhando' && !trabalhando[x.chave]) return false;
+      if (filtroEquipe === 'parados' && trabalhando[x.chave]) return false;
+      if (!buscaEquipe) return true;
+      return (a.nome + ' ' + (a.faz || '') + ' ' + x.sala).toLowerCase().indexOf(buscaEquipe) >= 0;
+    });
+
+    if (contaEquipe) contaEquipe.textContent = todos.length + (todos.length === 1 ? ' agente' : ' agentes');
+    if (!todos.length) {
+      novo('p', 'pane-vazio', null, listaEquipe).textContent =
+        buscaEquipe ? 'Ninguém com esse nome, função ou sala.' : 'Ninguém aqui.';
+      return;
+    }
+
+    todos.forEach(function (x) {
+      var a = AGENTES[x.chave];
+      var b = novo('button', 'agora-linha', null, listaEquipe);
+      b.type = 'button';
+      if (trabalhando[x.chave]) novo('span', 'agora-pulso', null, b);
+      else novo('span', 'ponto', { background: x.cor, flex: 'none' }, b);
+      var tx = novo('span', 'agora-texto', null, b);
+      novo('strong', null, null, tx).textContent = a.nome;
+      novo('small', null, null, tx).textContent =
+        (trabalhando[x.chave] ? 'trabalhando · ' : '') + x.sala;
+      b.addEventListener('click', function () { fichaAgente(x.chave, x.cor, x.sala); });
+    });
+  }
+
+  /* ------------------------------------------------------- Projetos --- */
+  /* O registro tem uma entrada por agente, todas apontando para a mesma
+     pasta. Listar as 26 seria listar o mesmo projeto 25 vezes. Agrupo
+     pela pasta: um projeto, e quem trabalha nele. */
+
+  function pintarProjetos() {
+    var p = abas.projetos.pane;
+    p.textContent = '';
+    var cab = novo('div', 'pane-cab', null, p);
+    novo('h3', null, null, cab).textContent = 'Projetos';
+
+    if (!SISTEMAS.temApi()) {
+      novo('p', 'pane-vazio', null, p).textContent =
+        'Os projetos só aparecem com o escritório no ar — é o servidor que ' +
+        'conhece as pastas e sabe o que está rodando.';
+      return;
+    }
+
+    var porPasta = {};
+    SISTEMAS.todos().forEach(function (s) {
+      var k = s.pasta || s.id;
+      if (!porPasta[k]) porPasta[k] = { pasta: k, itens: [], noAr: 0 };
+      porPasta[k].itens.push(s);
+      if (s.estado === 'no ar' || s.estado === 'web') porPasta[k].noAr++;
+    });
+
+    var pastas = Object.keys(porPasta);
+    novo('span', null, null, cab).textContent =
+      pastas.length + (pastas.length === 1 ? ' projeto' : ' projetos');
+
+    pastas.forEach(function (k) {
+      var g = porPasta[k];
+      var cartao = novo('div', 'proj', null, p);
+      var nome = k.split('/').pop() || k;
+      novo('strong', 'proj-nome', null, cartao).textContent = nome;
+      novo('div', 'proj-pasta', null, cartao).textContent = k;
+
+      var quem = g.itens.map(function (s) { return s.id; })
+        .filter(function (id) { return AGENTES[id]; });
+      novo('div', 'proj-quem', null, cartao).textContent = quem.length
+        ? quem.length + (quem.length === 1 ? ' agente trabalha aqui' : ' agentes trabalham aqui')
+        : 'sem agente apontado';
+
+      var vivos = g.itens.filter(function (s) { return s.porta; });
+      if (vivos.length) {
+        var linha = novo('div', 'proj-estado', null, cartao);
+        novo('span', 'proj-bolinha' + (g.noAr ? ' acesa' : ''), null, linha);
+        novo('span', null, null, linha).textContent = g.noAr
+          ? 'no ar' : 'parado';
+        var um = vivos[0];
+        var abrir = botao(linha, g.noAr ? 'Ver a tela' : 'Subir', 'acao fraca');
+        abrir.addEventListener('click', function () {
+          abrir.disabled = true;
+          abrirSistema(um, true);
+        });
+      }
+    });
+  }
+
+  /* ---------------------------------------- Aprovar, Entregas, Avisos --
+     Estes três já têm painel próprio, inteiro, com filtros e decisão em
+     lote. A aba não os reconstrói: mostra o resumo e abre o painel que
+     já existe. Reimplementar ali dentro seria duplicar código bom. */
+
+  function pintarAprovar() {
+    var p = abas.aprovar.pane;
+    p.textContent = '';
+    var cab = novo('div', 'pane-cab', null, p);
+    novo('h3', null, null, cab).textContent = 'Esperando você';
+    var n = 0;
+    try { n = APROVACOES.quantasEsperam() || 0; } catch (e) { n = 0; }
+    novo('span', null, null, cab).textContent = n;
+
+    if (!n) {
+      novo('p', 'pane-vazio', null, p).textContent =
+        'Nada esperando decisão. Entregas de classe B, D e E param aqui ' +
+        'antes de valer.';
+    } else {
+      novo('p', 'pane-vazio', null, p).textContent = n === 1
+        ? 'Uma entrega esperando seu sim ou não.'
+        : n + ' entregas esperando seu sim ou não.';
+    }
+    var b = botao(p, 'Abrir a fila', n ? 'acao principal' : 'acao fraca');
+    b.addEventListener('click', abrirAprovacoes);
+  }
+
+  function pintarEntregas() {
+    var p = abas.entregas.pane;
+    p.textContent = '';
+    var cab = novo('div', 'pane-cab', null, p);
+    novo('h3', null, null, cab).textContent = 'Entregas';
+    var conta = novo('span', null, null, cab);
+    var corpo = novo('div', null, null, p);
+    novo('p', 'pane-vazio', null, corpo).textContent = 'Buscando…';
+
+    APROVACOES.listar({ estado: 'historico' }).then(function (d) {
+      corpo.textContent = '';
+      var lista = (d && d.entregas) || [];
+      conta.textContent = lista.length;
+      if (!lista.length) {
+        novo('p', 'pane-vazio', null, corpo).textContent =
+          'Nenhuma entrega ainda. Elas aparecem aqui depois de decididas.';
+        return;
+      }
+      lista.slice(0, 20).forEach(function (e) {
+        var l = novo('div', 'entrega', null, corpo);
+        var a = AGENTES[e.agente];
+        novo('strong', null, null, l).textContent = a ? a.nome : (e.agente || '—');
+        novo('small', null, null, l).textContent =
+          (e.decisao || e.estado || '') + (e.quando ? ' · ' + quando(e.quando) : '');
+        if (e.resumo) novo('p', null, null, l).textContent = e.resumo;
+      });
+      if (lista.length > 20) {
+        novo('p', 'pane-vazio', null, corpo).textContent =
+          'Mostrando as 20 mais recentes de ' + lista.length + '.';
+      }
+    }, function () {
+      corpo.textContent = '';
+      novo('p', 'pane-vazio', null, corpo).textContent =
+        'Não deu para buscar as entregas: o escritório pode estar fora do ar.';
+    });
+  }
+
+  function pintarAvisos() {
+    var p = abas.avisos.pane;
+    p.textContent = '';
+    var cab = novo('div', 'pane-cab', null, p);
+    novo('h3', null, null, cab).textContent = 'Avisos';
+    novo('p', 'pane-vazio', null, p).textContent =
+      'O sino guarda o que aconteceu enquanto você não estava olhando: ' +
+      'entregas, recados e quem terminou.';
+    var b = botao(p, 'Abrir os avisos', 'acao fraca');
+    b.addEventListener('click', abrirSino);
+  }
+
   function montarPainel() {
     montarAgora();
 
-    /* O grupo "Setores" saiu daqui. Ele repetia, com o nome inteiro e o
-       número de estações, os mesmos dez setores que a faixa de cima já
-       mostra com as pessoas — dez itens, duas vezes, na mesma tela. Quem
-       olhava não ganhava resposta nenhuma por descer os olhos.
-
-       "Áreas comuns" e "Banco de talentos" ficam: a faixa de cima não tem
-       nenhum dos dois, e sem esta lista não haveria como chegar neles. */
-    [['comum', 'Áreas comuns']].forEach(function (g) {
+    /* Os setores voltaram para cá. Quando esta lista vivia sempre aberta
+       ao lado da faixa de cima, repetir os dez era ruído puro. Agora ela
+       é uma aba, aberta de propósito por quem quer ver as salas: dentro
+       dela, a lista completa é o conteúdo, não um eco. */
+    [['setor', 'Setores'], ['comum', 'Áreas comuns']].forEach(function (g) {
       novo('h2', 'grupo', null, lista).textContent = g[1];
       SALAS.filter(function (s) { return s.grupo === g[0]; }).forEach(function (s) {
         var b = novo('button', 'item', null, lista);
@@ -2479,8 +2782,9 @@
       });
     });
 
-    novo('h2', 'grupo', null, lista).textContent = 'Fora do andar';
-    var b = novo('button', 'item sobreaviso', null, lista);
+    var alvoBanco = (abas.contratar && abas.contratar.pane) || lista;
+    novo('h2', 'grupo', null, alvoBanco).textContent = 'Fora do andar';
+    var b = novo('button', 'item sobreaviso', null, alvoBanco);
     b.type = 'button';
     b.setAttribute('aria-pressed', 'false');
     novo('div', 'ponto vazio', null, b);
@@ -2611,8 +2915,10 @@
 
   SALAS.forEach(placa);   // as placas flutuam acima de tudo
 
+  montarAbas();
   montarPainel();
   montarBarra();
+  pintarAba('equipe');
 
   /* Link direto para uma sala: index.html#engenharia abre a conversa dela
      já de cara. Nasceu como atalho da vista 3D, mas vale sozinho — é o
@@ -2709,6 +3015,7 @@
         acenderQuemTrabalha(d.quem || {});
         pintarBarraViva(d.quem || {});
         pintarAgora(d.quem || {});
+        if (abaVisivel() === 'equipe') encherEquipe();
       })
       .catch(function () { /* escritório fora do ar: o número fica como estava */ });
   }
@@ -2744,6 +3051,8 @@
     if (!SISTEMAS.temApi()) return;
     APROVACOES.listar({ estado: 'pendente' }).then(function () {
       marcarPendentes();
+      try { marcarAba('aprovar', APROVACOES.quantasEsperam() || 0); } catch (e) {}
+      if (abaVisivel() === 'aprovar') pintarAprovar();
       // a ficha só é refeita quando o número de pendentes muda de verdade:
       // redesenhar à toa atropelaria quem está lendo ou digitando nela
       var agora = APROVACOES.quantasEsperam();

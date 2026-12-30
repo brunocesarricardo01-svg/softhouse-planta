@@ -83,28 +83,43 @@
     <p class="dica">Clique num agente ou numa sala para abrir a ficha. Arraste para andar pelo andar.</p>
   </section>
 
+  <!-- O painel do escritório, em abas. Era uma coluna só, com a lista de
+       salas, a ficha e três textos fixos empilhados; o resto das funções
+       estava espalhado em botões do topo. A forma vem do GFI: ícone em
+       cima do rótulo, quatro por linha.
+
+       #lista e #detalhe continuam existindo, por dentro da aba Salas. São
+       36 referências no escritorio.js; trocar os ids só para arrumar a
+       casa seria risco sem ganho. -->
   <aside class="painel">
-    <nav id="lista" aria-label="Salas do escritório"></nav>
+    <nav class="abas" role="tablist" aria-label="Painel do escritório">
+      <button class="aba ativa" role="tab" data-aba="equipe"   aria-selected="true"><i class="ab-i" aria-hidden="true">&#128101;</i>Equipe</button>
+      <button class="aba"       role="tab" data-aba="projetos" aria-selected="false"><i class="ab-i" aria-hidden="true">&#128193;</i>Projetos</button>
+      <button class="aba"       role="tab" data-aba="salas"    aria-selected="false"><i class="ab-i" aria-hidden="true">&#127970;</i>Salas</button>
+      <button class="aba"       role="tab" data-aba="agora"    aria-selected="false"><i class="ab-i" aria-hidden="true">&#9654;</i>Agora</button>
+      <button class="aba"       role="tab" data-aba="aprovar"  aria-selected="false"><i class="ab-i" aria-hidden="true">&#10003;</i>Aprovar</button>
+      <button class="aba"       role="tab" data-aba="entregas" aria-selected="false"><i class="ab-i" aria-hidden="true">&#128196;</i>Entregas</button>
+      <button class="aba"       role="tab" data-aba="contratar" aria-selected="false"><i class="ab-i" aria-hidden="true">&#43;</i>Contratar</button>
+      <button class="aba"       role="tab" data-aba="avisos"   aria-selected="false"><i class="ab-i" aria-hidden="true">&#128276;</i>Avisos</button>
+    </nav>
+
+    <section class="pane ativa" id="pane-equipe"  role="tabpanel"></section>
+    <section class="pane"       id="pane-projetos" role="tabpanel"></section>
+    <section class="pane"       id="pane-salas"   role="tabpanel">
+      <nav id="lista" aria-label="Salas do escritório"></nav>
+    </section>
+    <section class="pane"       id="pane-agora"   role="tabpanel"></section>
+    <section class="pane"       id="pane-aprovar" role="tabpanel"></section>
+    <section class="pane"       id="pane-entregas" role="tabpanel"></section>
+    <section class="pane"       id="pane-contratar" role="tabpanel"></section>
+    <section class="pane"       id="pane-avisos"  role="tabpanel"></section>
+
+    <!-- A ficha fica FORA das abas, de propósito. Ela não é o conteúdo de
+         nenhuma delas: é o resultado de clicar em alguma coisa — uma sala
+         na planta, um agente na Equipe, alguém no banco de talentos. Posta
+         dentro de uma aba, um clique na Contratar escreveria numa aba que
+         o sujeito não está vendo. -->
     <div id="detalhe"></div>
-    <footer class="notas">
-      <section>
-        <div class="rotulo">Circulação</div>
-        <p>Cada sala é uma caixa fechada com porta própria. Os vãos entre elas
-        formam corredores em cruz, que ligam as 14 salas sem cruzar área de
-        trabalho.</p>
-      </section>
-      <section>
-        <div class="rotulo">Jardim</div>
-        <p>Pátio aberto no meio do andar, ocupando duas vagas da grade: grama,
-        caminho de pedra em cruz, fonte no cruzamento, canteiros com árvore e
-        um deck baixo de descanso.</p>
-      </section>
-      <section>
-        <div class="rotulo">Materiais</div>
-        <p>Paredes baixas e claras com um fio verde no topo, divisórias de vidro
-        nas faces internas, piso em marfim quente com ladrilho sutil.</p>
-      </section>
-    </footer>
   </aside>
 </div>
 
