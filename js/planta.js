@@ -129,12 +129,6 @@ const AGENTES = {
   'seguranca':        { nome: 'Segurança', faz: 'Segurança e privacidade.',
                         nivel: 'N4', classe: 'A', skills: 'Acessos 4 · LGPD 4 · Incidentes 4', slug: 'seguranca' },
 
-  // Treinamento e Evolução
-  'treinador':        { nome: 'Treinador de Agentes', faz: 'Reescreve o papel de quem erra, a partir do que você reprovou.',
-                        nivel: 'N4', classe: 'B', skills: 'Papel do agente 5 · Avaliação 4', slug: 'treinador-de-agentes' },
-  'curadoria':        { nome: 'Curadoria', faz: 'Guarda o que o andar já decidiu, para ninguém redescobrir.',
-                        nivel: 'N3', classe: 'C', skills: 'Atas e decisões 4 · Documentação 4', slug: 'curadoria' },
-
   // Financeiro e Pessoas
   'financeiro':       { nome: 'Financeiro', faz: 'Caixa, faturamento e margem.',
                         nivel: 'N2', classe: 'D', skills: 'Fluxo de caixa 4 · Faturamento 4', slug: 'financeiro' },
@@ -173,7 +167,7 @@ const AGENTES = {
 };
 
 /** Banco de talentos: prontos para contratar, ainda sem mesa no andar. */
-const BANCO = ['sdr', 'designer', 'gerente-projetos', 'tech-lead', 'eng-dados', 'rpa', 'qa-automacao', 'suporte-n2', 'fiscal-bpo', 'folha-bpo', 'financeiro-bpo', 'juridico', 'controller'];
+const BANCO = ['sdr', 'eng-dados', 'rpa', 'suporte-n2', 'fiscal-bpo', 'folha-bpo', 'financeiro-bpo', 'juridico', 'controller'];
 
 /**
  * As 15 salas. `grupo` separa setor de área comum, `cor` é o ponto da placa,
@@ -280,7 +274,7 @@ const SALAS = [
   setor({
     id: 'engenharia', nome: 'Engenharia', curto: 'Engenharia', cor: '#2F6B5E',
     col: 0, lin: 1, porta: 'leste', tapeteCor: '#CFDAD4',
-    assentos: ['dev-apps', 'dev-sistemas', 'integracoes', 'devops', 0, 0]
+    assentos: ['dev-apps', 'dev-sistemas', 'integracoes', 'devops', 'tech-lead', 0]
   }),
   {
     /* O jardim ocupa duas vagas no centro do andar. É pátio aberto: sem
@@ -318,14 +312,14 @@ const SALAS = [
   setor({
     id: 'produto', nome: 'Produto e Descoberta', curto: 'Produto', cor: '#B5664F',
     col: 3, lin: 1, porta: 'oeste', tapeteCor: '#E6DCC8',
-    assentos: ['descoberta', 'processos', 0, 0, 0, 0]
+    assentos: ['descoberta', 'processos', 'designer', 'gerente-projetos', 0, 0]
   }),
 
   /* ---- fileira 2 ---- */
   setor({
     id: 'qa', nome: 'Qualidade e Avaliação', curto: 'Qualidade', cor: '#6B7FA0',
     col: 0, lin: 2, porta: 'leste', tapeteCor: '#D6DFD9',
-    assentos: ['avaliador', 'red-team', 0, 0, 0, 0]
+    assentos: ['avaliador', 'red-team', 'qa-automacao', 0, 0, 0]
   }),
   setor({
     id: 'governanca', nome: 'Segurança e Governança', curto: 'Segurança', cor: '#4A7C52',
@@ -340,7 +334,7 @@ const SALAS = [
   setor({
     id: 'treinamento', nome: 'Treinamento e Evolução', curto: 'Treinamento', cor: '#6E7A74',
     col: 3, lin: 2, porta: 'oeste', tapeteCor: '#E0D6C2',
-    assentos: ['coach', 'treinador', 'curadoria', 0, 0, 0]
+    assentos: ['coach', 0, 0, 0, 0, 0]
   }),
 
   /* ---- fileira 3: o fundo do andar ---- */
