@@ -526,7 +526,45 @@ body {
 }
 .item span { flex: 1; }
 .item em { font-style: normal; font: 600 11.5px var(--fonte); letter-spacing: .04em; color: var(--tinta-fraca); }
-.item:hover { background: #E3E5E8; }
+/* Era #E3E5E8, um cinza azulado cravado da paleta escura antiga: sobre o
+   marfim de hoje ele aparecia como uma mancha fria. Mesma família do botão
+   que sumia sob o cursor. */
+.item:hover { background: var(--sala); }
+
+/* ------------------------------------------------------------- o agora */
+.agora { margin: 0 0 14px; }
+.agora-vazio {
+  margin: 0; padding: 2px 10px 6px;
+  font: 400 12.5px/1.5 var(--fonte); color: var(--tinta-fraca);
+}
+.agora-linha {
+  display: flex; align-items: center; gap: 9px;
+  width: 100%; padding: 7px 10px; margin-bottom: 2px;
+  border: 0; border-radius: 9px; background: transparent;
+  text-align: left; cursor: pointer;
+}
+.agora-linha:hover { background: var(--sala); }
+.agora-linha:focus-visible { outline: 3px solid var(--marca); outline-offset: -1px; }
+.agora-pulso {
+  flex: none; width: 7px; height: 7px; border-radius: 50%;
+  background: var(--marca); animation: pulso 1.8s ease-in-out infinite;
+}
+@keyframes pulso { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .agora-pulso { animation: none; } }
+.agora-texto { display: flex; flex-direction: column; min-width: 0; }
+.agora-texto strong { font: 500 13px var(--fonte); color: var(--tinta); }
+.agora-texto small {
+  font: 400 11.5px var(--fonte); color: var(--tinta-fraca);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.agora-fila {
+  width: 100%; margin-top: 6px; padding: 8px 10px;
+  border: 0; border-radius: 9px;
+  background: var(--menta); color: var(--midnight);
+  font: 500 12.5px var(--fonte); text-align: left; cursor: pointer;
+}
+.agora-fila:hover { box-shadow: inset 0 0 0 1px var(--marca); }
+.agora-fila:focus-visible { outline: 3px solid var(--marca); outline-offset: -1px; }
 .item:focus-visible { outline: 3px solid var(--marca); outline-offset: -1px; }
 .item[aria-pressed="true"] { background: #FFFFFF; box-shadow: 0 0 0 1px var(--borda); }
 
@@ -597,7 +635,7 @@ body {
   font: 500 12.5px var(--fonte);
   color: var(--tinta-media);
 }
-.agente:hover { background: #E3E5E8; color: var(--tinta); }
+.agente:hover { background: var(--sala); color: var(--tinta); }
 .agente:focus-visible { outline: 3px solid var(--marca); outline-offset: 1px; }
 .ponto.vazio { background: none; box-shadow: inset 0 0 0 2px var(--tinta-fraca); }
 
@@ -685,7 +723,7 @@ body {
   box-shadow: 0 0 0 1px var(--borda);
   color: var(--tinta);
 }
-.acao:hover { background: #E3E5E8; }
+.acao:hover { background: var(--sala); }
 .acao:focus-visible { outline: 3px solid var(--marca); outline-offset: 2px; }
 .acao[disabled] { opacity: .5; cursor: default; }
 .acao.principal { background: var(--marca); color: #FFFFFF; box-shadow: none; }
@@ -700,7 +738,7 @@ body {
   color: var(--tinta-media);
   padding: 9px 12px;
 }
-.acao.fraca:hover { background: #E3E5E8; color: var(--tinta); }
+.acao.fraca:hover { background: var(--sala); color: var(--tinta); }
 
 .form-sistema { display: grid; gap: 10px; margin-top: 14px; }
 .form-sistema label { display: grid; gap: 4px; }

@@ -2393,6 +2393,59 @@
     });
   }
 
+  /* ------------------------------------------------------- o que é agora
+
+     No lugar da lista repetida: o que a faixa de cima NÃO diz. Ela dá os
+     números — 27 na equipe, 2 trabalhando. Esta coluna dá os nomes: quem
+     está pensando, em que sala, e quanta coisa espera por você.
+
+     Não abre conversa nova com o servidor. Come da mesma sondagem de seis
+     em seis segundos que já acende as mesas no andar. */
+
+  var caixaAgora = null;
+
+  function montarAgora() {
+    novo('h2', 'grupo', null, lista).textContent = 'Agora';
+    caixaAgora = novo('div', 'agora', null, lista);
+    pintarAgora({});
+  }
+
+  function pintarAgora(quem) {
+    if (!caixaAgora) return;
+    caixaAgora.textContent = '';
+    var chaves = Object.keys(quem || {});
+
+    if (!chaves.length) {
+      novo('p', 'agora-vazio', null, caixaAgora).textContent =
+        'Ninguém trabalhando. O andar está parado.';
+    } else {
+      chaves.forEach(function (k) {
+        var ag = (typeof AGENTES !== 'undefined' && AGENTES[k]) || null;
+        var b = novo('button', 'agora-linha', null, caixaAgora);
+        b.type = 'button';
+        novo('span', 'agora-pulso', null, b);
+        var t = novo('span', 'agora-texto', null, b);
+        novo('strong', null, null, t).textContent = ag ? ag.nome : k;
+        var sala = salaDe(k);
+        novo('small', null, null, t).textContent =
+          (quem[k] === 'verificando' ? 'conferindo' : 'pensando') +
+          (sala ? ' · ' + sala : '');
+        b.addEventListener('click', function () { abrirMesa(k); });
+      });
+    }
+
+    var esperam = 0;
+    try { esperam = APROVACOES.quantasEsperam() || 0; } catch (e) { esperam = 0; }
+    if (esperam) {
+      var f = novo('button', 'agora-fila', null, caixaAgora);
+      f.type = 'button';
+      f.textContent = esperam === 1
+        ? '1 entrega esperando você'
+        : esperam + ' entregas esperando você';
+      f.addEventListener('click', function () { abrirAprovacoes(); });
+    }
+  }
+
   /** o cartão da sala escolhida fica aceso, como o item da lista lateral */
   function marcarBarra() {
     if (!barra) return;
@@ -2402,7 +2455,16 @@
   }
 
   function montarPainel() {
-    [['setor', 'Setores'], ['comum', 'Áreas comuns']].forEach(function (g) {
+    montarAgora();
+
+    /* O grupo "Setores" saiu daqui. Ele repetia, com o nome inteiro e o
+       número de estações, os mesmos dez setores que a faixa de cima já
+       mostra com as pessoas — dez itens, duas vezes, na mesma tela. Quem
+       olhava não ganhava resposta nenhuma por descer os olhos.
+
+       "Áreas comuns" e "Banco de talentos" ficam: a faixa de cima não tem
+       nenhum dos dois, e sem esta lista não haveria como chegar neles. */
+    [['comum', 'Áreas comuns']].forEach(function (g) {
       novo('h2', 'grupo', null, lista).textContent = g[1];
       SALAS.filter(function (s) { return s.grupo === g[0]; }).forEach(function (s) {
         var b = novo('button', 'item', null, lista);
@@ -2646,6 +2708,7 @@
         porNumero('c-trabalhando', d.trabalhando || 0);
         acenderQuemTrabalha(d.quem || {});
         pintarBarraViva(d.quem || {});
+        pintarAgora(d.quem || {});
       })
       .catch(function () { /* escritório fora do ar: o número fica como estava */ });
   }
