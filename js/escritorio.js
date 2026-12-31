@@ -579,7 +579,10 @@
       opcoes.forEach(function (o) {
         var op = novo('option', null, null, c);
         op.value = o;
-        op.textContent = { 'local':   'local (o escritório sobe)',
+        op.textContent = { 'planejar': 'planejar (só lê e propõe)',
+                           'editar':  'editar (escreve arquivo, não roda comando)',
+                           'rodar':   'rodar (pode tudo, inclusive publicar)',
+                           'local':   'local (o escritório sobe)',
                            'pasta':   'pasta (só o projeto, sem subir nada)',
                            'web':     'web (só abre o endereço)',
                            'dentro':  'aqui dentro, num quadro',
@@ -669,8 +672,17 @@
        tem cara de permissão negada, tem cara de lentidão. */
     if (s.embutir === 'espelho') {
       novo('p', 'monitorao-dica', null, no).textContent =
-        'Travado em "carregando"? Pelo espelho a página troca de endereço, e a ' +
-        'API do sistema pode recusar a origem nova. Tente "Sem espelho".';
+        /* Dois motivos diferentes, e a saída final é a mesma. A página pode
+           travar porque trocou de endereço e a API dela recusa a origem
+           nova — aí "Sem espelho" resolve. Ou pode ficar em branco porque o
+           próprio servidor recusa quem não é navegador falando direto com
+           ele: o Apps Script devolve 403 ao espelho, e nenhum dos dois
+           modos vai funcionar. Antes eu mandava de volta para "Sem
+           espelho", que era mandar andar em círculo. */
+        'Em branco ou travado em "carregando"? Pelo espelho a página troca de ' +
+        'endereço, e a API dela pode recusar a origem nova — aí "Sem espelho" ' +
+        'resolve. Se continuar em branco, esse sistema não aceita ser embutido ' +
+        'de modo nenhum: use "Abrir fora".';
     } else {
       novo('p', 'monitorao-dica', null, no).textContent =
         'Quadro em branco? Esse sistema recusa iframe — tente "Pelo espelho".';
@@ -825,18 +837,41 @@
     var baixo = novo('div', 'mesao-opcoes', null, pe);
     var modo = novo('select', 'mesao-modo', null, baixo);
     modo.setAttribute('aria-label', 'O quanto o agente pode fazer');
-    MODOS_MESA.forEach(function (m) {
-      var o = novo('option', null, null, modo);
-      o.value = m[0]; o.textContent = m[1];
-    });
+
+    /* O teto do projeto some da lista em vez de ser recusado depois. Um
+       projeto que publica direto em produção — a Central de Lojas manda com
+       um clasp push, sem revisão — pode fechar a porta em "editar". Mostrar
+       "Rodar" e recusar na hora do envio seria deixar a pessoa escrever o
+       pedido inteiro para só então descobrir. */
+    function montarModos() {
+      var teto = (PROJETOS.de(escolhaProj.value) || {}).modoMax;
+      var ordem = ['planejar', 'editar', 'rodar'];
+      var limite = teto && ordem.indexOf(teto) >= 0 ? ordem.indexOf(teto) : 2;
+      var tinha = modo.value;
+      modo.textContent = '';
+      MODOS_MESA.forEach(function (m, i) {
+        if (i > limite) return;
+        var o = novo('option', null, null, modo);
+        o.value = m[0]; o.textContent = m[1];
+      });
+      modo.value = ordem.indexOf(tinha) >= 0 && ordem.indexOf(tinha) <= limite
+                 ? tinha : ordem[limite];
+    }
+    montarModos();
     // classe C é operacional reversível: já nasce podendo editar
     /* Começo pela classe; se já houve conversa, o modo dela manda (vem em
        pintar). Reabrir sempre em "planejar" fazia a pessoa responder "pode
        seguir" a um agente que continuava sem poder mexer em nada. */
     modo.value = ag.classe === 'C' ? 'editar' : 'planejar';
+    montarModos();
     var explica = novo('span', 'mesao-explica', null, baixo);
     function dizerModo() {
       MODOS_MESA.forEach(function (m) { if (m[0] === modo.value) explica.textContent = m[2]; });
+      var pr = PROJETOS.de(escolhaProj.value) || {};
+      if (pr.modoMax && pr.modoMax !== 'rodar') {
+        explica.textContent += ' · ' + (pr.porQueTeto ||
+          'Este projeto não vai além de "' + pr.modoMax + '".');
+      }
     }
     modo.addEventListener('change', dizerModo);
     dizerModo();
@@ -1087,6 +1122,10 @@
        velhas por cima das novas quando ela voltar. */
     escolhaProj.addEventListener('change', function () {
       projAtual = escolhaProj.value;
+      /* Trocar de projeto pode trocar o teto: sair da Central de Lojas para
+         o HUB devolve "Rodar", e entrar nela tira. */
+      montarModos();
+      dizerModo();
       if (mesaAberta) {
         clearTimeout(mesaAberta.relogio);
         mesaAberta.vistas = 0;
@@ -2943,6 +2982,11 @@
                        : x.estado === 'caiu' ? 'caiu' : 'parado';
       if (x.estado === 'no ar') selo.className = 'proj-selo aceso';
       if (x.estado === 'caiu')  selo.className = 'proj-selo ruim';
+    } else if (x.url) {
+      /* Roda noutro lugar. Não digo "no ar": daqui não dá para saber, e
+         inventar um verde que não foi conferido é pior do que não ter. */
+      selo.textContent = 'roda fora';
+      selo.title = x.url;
     } else {
       selo.remove();
     }
@@ -2957,6 +3001,12 @@
     var fila = novo('span', 'proj-fila', null, linha);
     fila.dataset.fila = x.id;
 
+    /* O endereço só interessa para quem roda fora. Quem sobe aqui já diz a
+       porta na linha de baixo, e repetir "127.0.0.1:5173" acima dela era
+       dizer a mesma coisa duas vezes. */
+    if (x.url && !x.temServico) {
+      novo('div', 'proj-tela', null, cartao).textContent = x.url;
+    }
     if (x.temServico) {
       var tela = novo('div', 'proj-tela', null, cartao);
       novo('span', null, null, tela).textContent =
@@ -2996,6 +3046,13 @@
           });
         });
       }
+    }
+
+    /* Sem serviço local, mas com endereço: só há o que abrir, não o que
+       subir. O escritório não é dono desse processo e não manda nele. */
+    if (x.url && !x.temServico) {
+      var abrir = botao(acoes, 'Ver a tela', 'acao');
+      abrir.addEventListener('click', function () { abrirSistema(x, true); });
     }
 
     botao(acoes, 'Editar', 'acao fraca').addEventListener('click', function () {
@@ -3040,11 +3097,19 @@
        mora; como subir a tela é uma segunda conversa, e nem todo projeto
        tem tela. Pedir tudo de uma vez faria o cadastro parecer difícil. */
     var sv = (editando && editando.servico) || {};
-    var comando, args, cwd, porta, abre, limpar, verif, enquadrar;
+    var comando, args, cwd, porta, abre, limpar, verif, enquadrar, jaRoda, teto, porQue;
     if (editando) {
-      novo('h5', 'form-secao', null, f).textContent = 'Como subir a tela';
+      novo('h5', 'form-secao', null, f).textContent = 'A tela';
       novo('p', 'form-nota', null, f).textContent =
-        'Deixe o comando em branco se este projeto não tem tela para subir.';
+        'Ou o projeto já roda noutro lugar e basta o endereço, ou o escritório ' +
+        'o sobe aqui com um comando. Um ou outro, não os dois.';
+      /* O que ele declarou, não o endereço local que o servidor calcula —
+         senão o formulário do HUB vinha com "127.0.0.1:5173" escrito aqui e
+         recusava salvar, por achar que o projeto roda nos dois lugares. */
+      jaRoda = campo(f, 'url', 'Já roda em', editando.rodaFora || '', null,
+                     'https://script.google.com/macros/s/…/exec');
+      jaRoda.title = 'Para o que o escritório não sobe: um web app do Apps Script, ' +
+                     'um sistema hospedado, qualquer coisa que já está no ar.';
       comando = campo(f, 'text',   'Comando', sv.comando || '', null, 'node');
       args    = campo(f, 'text',   'Argumentos', (sv.args || []).join(' '), null,
                       'node_modules/vite/bin/vite.js dev --port 5173');
@@ -3073,6 +3138,16 @@
           (sv.antes.env ? ' · ' + Object.keys(sv.antes.env).length +
                           ' variáveis de ambiente, só no arquivo' : '');
       }
+
+      novo('h5', 'form-secao', null, f).textContent = 'Até onde o agente vai';
+      novo('p', 'form-nota', null, f).textContent =
+        'O escritório não vê o comando que o agente roda — vê a permissão com ' +
+        'que a corrida nasce. Em "editar" ela nasce sem poder rodar comando ' +
+        'nenhum, e isso é uma porta fechada, não um aviso.';
+      teto = campo(f, 'select', 'Teto de autonomia',
+                   editando.modoMax || 'rodar', ['planejar', 'editar', 'rodar']);
+      porQue = campo(f, 'text', 'Por quê', editando.porQueTeto || '', null,
+                     'aparece na mesa, ao lado do modo');
 
       novo('h5', 'form-secao', null, f).textContent = 'Depois que um agente mexe';
       verif = campo(f, 'text', 'Verificar com',
@@ -3113,6 +3188,20 @@
         PROJETOS.editar(editando.id, { nome: nome.value, empresa: empresa.value, sobre: sobre.value })
           .then(function (r) {
             if (!r || !r.ok) throw new Error((r && r.motivo) || 'não consegui salvar');
+            /* O endereço vai junto da ficha, e antes do serviço: se alguém
+               apagou o endereço para dar um comando ao projeto, o servidor
+               precisa já ter visto o endereço sair, senão recusa o comando
+               dizendo que o projeto roda fora. */
+            return PROJETOS.editar(editando.id, { url: jaRoda.value });
+          })
+          .then(function (r) {
+            if (!r || !r.ok) throw new Error((r && r.motivo) || 'não consegui salvar o endereço');
+            return PROJETOS.editar(editando.id, {
+              modoMax: teto.value, porQueTeto: porQue.value
+            });
+          })
+          .then(function (r) {
+            if (!r || !r.ok) throw new Error((r && r.motivo) || 'não consegui salvar o teto');
             return PROJETOS.definirServico(editando.id, {
               comando: comando.value, args: args.value, cwd: cwd.value,
               porta: porta.value, abre: abre.value, limpar: limpar.value
