@@ -87,6 +87,23 @@ var PROJETOS = (function () {
     /** dados: { nome, empresa, pasta, sobre, criarPasta } */
     criar: function (dados) { return post('api/projetos', dados); },
     editar: function (id, dados) { return post('api/projetos/' + id, dados); },
-    remover: function (id) { return pedir('api/projetos/' + id, { method: 'DELETE' }); }
+    remover: function (id) { return pedir('api/projetos/' + id, { method: 'DELETE' }); },
+
+    /* O serviço é do projeto, não do agente. Antes onze agentes do HUB
+       guardavam onze cópias idênticas do mesmo vite — e onze botões para
+       subir a mesma tela. Agora é um só, e quem sobe é o projeto. */
+
+    /** dados: { comando, args, porta, abre, cwd, antes }. Sem comando, tira. */
+    definirServico: function (id, dados) { return post('api/projetos/' + id + '/servico', dados); },
+    /** uma linha: "npm --prefix frontend run check". Vazio tira. */
+    definirVerificacao: function (id, comando) {
+      return post('api/projetos/' + id + '/verificar', { comando: comando });
+    },
+    /** 'dentro' | 'espelho' | 'fora' */
+    embutir: function (id, modo) { return post('api/projetos/' + id + '/embutir', { modo: modo }); },
+
+    ligar: function (id) { return post('api/projetos/' + id + '/ligar'); },
+    desligar: function (id) { return post('api/projetos/' + id + '/desligar'); },
+    log: function (id, n) { return pedir('api/projetos/' + id + '/log?n=' + (n || 120)); }
   };
 })();

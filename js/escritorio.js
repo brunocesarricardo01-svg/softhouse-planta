@@ -500,36 +500,51 @@
     p.textContent = texto;
   }
 
-  /** o formulário de cadastro: vira uma entrada em data/sistemas.json */
+  /** O formulário do agente. Ele diz uma coisa só: em que projeto a mesa
+      deste agente abre por padrão.
+
+      Já cadastrou comando, porta e verificação. Por isso onze agentes do HUB
+      guardavam onze cópias idênticas do mesmo vite, e vinte e cinco a mesma
+      verificação: mudar a porta queria dizer mudar onze lugares. Isso subiu
+      para o projeto, e se edita lá — uma vez, valendo para todo mundo. */
   function formularioSistema(onde, chave, tipoInicial) {
     var ag = AGENTES[chave];
     var antigo = onde.querySelector('.form-sistema');
     if (antigo) antigo.remove();
 
     var f = novo('form', 'form-sistema', null, onde);
-    var tipo = campo(f, 'select', 'Tipo', tipoInicial || 'local', ['local', 'pasta', 'web']);
+    var tipo = campo(f, 'select', 'Tipo', tipoInicial === 'web' ? 'web' : 'pasta', ['pasta', 'web']);
     var nome = campo(f, 'text', 'Nome', ag.nome);
-    var url  = campo(f, 'url', 'Endereço', '', null, 'https://…');
-    var pasta   = campo(f, 'text',   'Pasta',   '', null, 'C:/projetos/meu-sistema');
-    var comando = campo(f, 'text',   'Comando', 'npm');
-    var args    = campo(f, 'text',   'Argumentos', 'run dev');
-    var porta   = campo(f, 'number', 'Porta',   '4401');
-    // muito projeto serve uma landing em / e o sistema noutro caminho
-    var abre    = campo(f, 'text',   'Abre em', '/', null, '/app');
-    var verif   = campo(f, 'text',   'Verificar com', '', null, 'npm --prefix frontend run check');
-    var sobre   = campo(f, 'text',   'Sobre',   ag.faz);
+    var url  = campo(f, 'url',  'Endereço', '', null, 'https://…');
+
+    /* A pasta vira uma escolha entre os projetos cadastrados, em vez de um
+       caminho digitado à mão: digitar abria a porta para apontar uma pasta
+       que não é projeto nenhum, e aí a mesa abria num lugar sem dono. */
+    var projs = PROJETOS.todos();
+    var escolha = null, pasta = null;
+    if (projs.length) {
+      escolha = campo(f, 'select', 'Projeto', '', projs.map(function (x) { return x.id; }));
+      [].forEach.call(escolha.options, function (o) {
+        var x = PROJETOS.de(o.value);
+        if (x) o.textContent = x.nome + (x.empresa ? ' · ' + x.empresa : '');
+      });
+    } else {
+      pasta = campo(f, 'text', 'Pasta', '', null, 'C:/projetos/meu-sistema');
+    }
+    var sobre = campo(f, 'text', 'Sobre', ag.faz);
 
     function trocar() {
-      var t = tipo.value;
-      url.closest('label').hidden = t !== 'web';
-      pasta.closest('label').hidden = t === 'web';          // pasta serve a 'local' e a 'pasta'
-      [comando, args, porta, abre].forEach(function (c) {
-        c.closest('label').hidden = t !== 'local';          // só quem é serviço sobe
-      });
-      verif.closest('label').hidden = t === 'web';          // verificar precisa de pasta
+      var ehWeb = tipo.value === 'web';
+      url.closest('label').hidden = !ehWeb;
+      if (escolha) escolha.closest('label').hidden = ehWeb;
+      if (pasta)   pasta.closest('label').hidden = ehWeb;
     }
     tipo.addEventListener('change', trocar);
     trocar();
+
+    novo('p', 'form-nota', null, f).textContent =
+      'O comando que sobe a tela, a porta e a verificação são do projeto. ' +
+      'Estão na aba Projetos, em "Editar".';
 
     var acoes = novo('div', 'acoes', null, f);
     var salvar = botao(acoes, 'Cadastrar', 'acao principal');
@@ -540,18 +555,17 @@
     f.addEventListener('submit', function (ev) {
       ev.preventDefault();
       salvar.disabled = true;
+      var qual = escolha ? (PROJETOS.de(escolha.value) || {}).pasta : (pasta && pasta.value);
       SISTEMAS.cadastrar({
         id: chave, tipo: tipo.value, nome: nome.value, url: url.value,
-        pasta: pasta.value, comando: comando.value, args: args.value,
-        porta: porta.value, abre: abre.value, sobre: sobre.value,
-        verificar: verif.value
+        pasta: qual, sobre: sobre.value
       }).then(function (r) {
         salvar.disabled = false;
         if (!r || !r.ok) { avisoSistema(f, (r && r.motivo) || 'não consegui cadastrar'); return; }
         // sai da frente antes de atualizar: enquanto o formulário está na
         // tela, a ficha não é redesenhada (para não atropelar quem digita)
         f.remove();
-        SISTEMAS.atualizar().then(redesenharFicha);
+        Promise.all([SISTEMAS.atualizar(), PROJETOS.atualizar()]).then(redesenharFicha);
       });
     });
   }
@@ -565,9 +579,12 @@
       opcoes.forEach(function (o) {
         var op = novo('option', null, null, c);
         op.value = o;
-        op.textContent = { 'local': 'local (o escritório sobe)',
-                           'pasta': 'pasta (só o projeto, sem subir nada)',
-                           'web':   'web (só abre o endereço)' }[o] || o;
+        op.textContent = { 'local':   'local (o escritório sobe)',
+                           'pasta':   'pasta (só o projeto, sem subir nada)',
+                           'web':     'web (só abre o endereço)',
+                           'dentro':  'aqui dentro, num quadro',
+                           'espelho': 'pelo espelho (quem recusa quadro)',
+                           'fora':    'numa aba nova do navegador' }[o] || o;
       });
     } else {
       c = novo('input', null, null, l);
@@ -623,9 +640,17 @@
               + 'origem pode recusar o sistema depois disso.';
     esp.addEventListener('click', function () {
       esp.disabled = true;
+      /* O quadro agora pode ter sido aberto pelo cartão de um PROJETO, e
+         não pela ficha de um agente. O id é de um ou de outro, então
+         pergunto aos dois — pedir só ao registro de sistemas devolvia nulo
+         e o painel fechava sozinho em vez de trocar de modo. */
       SISTEMAS.embutir(s.id, s.embutir === 'espelho' ? 'dentro' : 'espelho')
-        .then(SISTEMAS.atualizar)
-        .then(function () { abrirSistema(SISTEMAS.porId(s.id)); });
+        .then(function () {
+          return Promise.all([SISTEMAS.atualizar(), PROJETOS.atualizar()]);
+        })
+        .then(function () {
+          abrirSistema(SISTEMAS.porId(s.id) || PROJETOS.de(s.id), aoLado);
+        });
     });
     botao(acoes, 'Abrir fora', 'acao fraca').addEventListener('click', function () {
       window.open(s.url, '_blank', 'noopener');
@@ -2843,11 +2868,27 @@
     });
 
     var corpo = novo('div', null, null, p);
+    var relogio = null;
 
     function desenhar() {
       corpo.textContent = '';
       var grupos = PROJETOS.porEmpresa();
       var todos = PROJETOS.todos();
+
+      /* Enquanto algo está subindo, volto a perguntar. O cartão se desenha
+         uma vez e para; um vite leva uns segundos até atender na porta, e
+         sem isto o botão ficava "Subindo…" para sempre — o serviço já no ar
+         e a tela dizendo que não. Paro assim que ninguém mais está subindo,
+         e paro também se a aba foi trocada e este corpo saiu do documento. */
+      if (relogio) { clearTimeout(relogio); relogio = null; }
+      if (todos.some(function (x) { return x.estado === 'subindo'; })) {
+        relogio = setTimeout(function () {
+          if (!corpo.isConnected) return;
+          PROJETOS.atualizar().then(function () {
+            if (corpo.isConnected) desenhar();
+          });
+        }, 2000);
+      }
       var empresas = {};
       todos.forEach(function (x) { if (x.empresa) empresas[x.empresa] = 1; });
       conta.textContent = todos.length + (todos.length === 1 ? ' projeto' : ' projetos') +
@@ -2896,12 +2937,12 @@
     if (!x.existe) {
       selo.textContent = 'pasta sumiu';
       selo.className = 'proj-selo ruim';
-    } else if (x.porta) {
-      var s = SISTEMAS.todos().filter(function (y) {
-        return (y.pasta || '') === x.pasta && (y.estado === 'no ar' || y.estado === 'web');
-      });
-      selo.textContent = s.length ? 'no ar' : 'parado';
-      if (s.length) selo.className = 'proj-selo aceso';
+    } else if (x.temServico) {
+      selo.textContent = x.estado === 'no ar' ? 'no ar'
+                       : x.estado === 'subindo' ? 'subindo…'
+                       : x.estado === 'caiu' ? 'caiu' : 'parado';
+      if (x.estado === 'no ar') selo.className = 'proj-selo aceso';
+      if (x.estado === 'caiu')  selo.className = 'proj-selo ruim';
     } else {
       selo.remove();
     }
@@ -2911,22 +2952,52 @@
 
     var linha = novo('div', 'proj-estado', null, cartao);
     novo('span', null, null, linha).textContent = (x.quem || []).length
-      ? x.quem.length + (x.quem.length === 1 ? ' agente aponta pra cá' : ' agentes apontam pra cá')
-      : 'nenhum agente aponta pra cá';
-    /* Todo agente atende todo projeto: o time é da casa. O número acima é
-       quem tem a PASTA cadastrada no registro de sistemas — é o que diz
-       onde a mesa abre por padrão, não quem pode trabalhar ali. */
+      ? x.quem.length + (x.quem.length === 1 ? ' agente trabalha aqui' : ' agentes trabalham aqui')
+      : 'nenhum agente trabalha aqui';
     var fila = novo('span', 'proj-fila', null, linha);
     fila.dataset.fila = x.id;
 
-    var acoes = novo('div', 'proj-acoes', null, cartao);
-    if (x.porta && x.existe) {
-      var um = SISTEMAS.todos().filter(function (y) { return (y.pasta || '') === x.pasta && y.porta; })[0];
-      if (um) {
-        var ver = botao(acoes, um.estado === 'no ar' ? 'Ver a tela' : 'Subir', 'acao fraca');
-        ver.addEventListener('click', function () { ver.disabled = true; abrirSistema(um, true); });
+    if (x.temServico) {
+      var tela = novo('div', 'proj-tela', null, cartao);
+      novo('span', null, null, tela).textContent =
+        'porta ' + x.porta + (x.externo ? ' · subiu por fora' : '');
+      if (x.erro) {
+        var e = novo('span', 'proj-erro', null, tela);
+        e.textContent = x.erro;
       }
     }
+
+    var acoes = novo('div', 'proj-acoes', null, cartao);
+
+    /* Subir e derrubar são do PROJETO. Eram do agente, e como onze agentes
+       do HUB carregavam o mesmo serviço havia onze botões para a mesma
+       tela — e onze logs para um processo só. */
+    if (x.temServico && x.existe) {
+      if (x.estado === 'no ar') {
+        var ver = botao(acoes, 'Ver a tela', 'acao');
+        ver.addEventListener('click', function () { abrirSistema(x, true); });
+        var parar = botao(acoes, 'Desligar', 'acao fraca');
+        parar.title = 'Derruba a tela e o que sobe antes dela';
+        parar.addEventListener('click', function () {
+          parar.disabled = true;
+          PROJETOS.desligar(x.id).then(function () {
+            PROJETOS.atualizar().then(redesenhar);
+          });
+        });
+      } else {
+        var subir = botao(acoes, x.estado === 'subindo' ? 'Subindo…' : 'Subir', 'acao');
+        subir.disabled = x.estado === 'subindo';
+        subir.addEventListener('click', function () {
+          subir.disabled = true;
+          subir.textContent = 'Subindo…';
+          PROJETOS.ligar(x.id).then(function (r) {
+            PROJETOS.atualizar().then(redesenhar);
+            if (r && !r.ok) alert(r.motivo || 'não consegui subir');
+          });
+        });
+      }
+    }
+
     botao(acoes, 'Editar', 'acao fraca').addEventListener('click', function () {
       formularioProjeto(cartao, x, redesenhar);
     });
@@ -2965,6 +3036,58 @@
       pasta.title = 'A pasta é a identidade do projeto. Para mudá-la, cadastre outro.';
     }
 
+    /* O serviço só aparece em "Editar". Cadastrar projeto é dizer onde ele
+       mora; como subir a tela é uma segunda conversa, e nem todo projeto
+       tem tela. Pedir tudo de uma vez faria o cadastro parecer difícil. */
+    var sv = (editando && editando.servico) || {};
+    var comando, args, cwd, porta, abre, limpar, verif, enquadrar;
+    if (editando) {
+      novo('h5', 'form-secao', null, f).textContent = 'Como subir a tela';
+      novo('p', 'form-nota', null, f).textContent =
+        'Deixe o comando em branco se este projeto não tem tela para subir.';
+      comando = campo(f, 'text',   'Comando', sv.comando || '', null, 'node');
+      args    = campo(f, 'text',   'Argumentos', (sv.args || []).join(' '), null,
+                      'node_modules/vite/bin/vite.js dev --port 5173');
+      cwd     = campo(f, 'text',   'Pasta do comando', sv.cwd || '', null,
+                      'em branco = a pasta do projeto');
+      porta   = campo(f, 'number', 'Porta', sv.porta || '', null, '5173');
+      // muito projeto serve uma landing em / e o sistema noutro caminho
+      abre    = campo(f, 'text',   'Abre em', sv.abre || '/', null, '/app');
+      /* No Windows o escritório só consegue derrubar à força, e o serviço
+         morre sem limpar o que deixou — o vite guarda um lock com o PID e
+         na vez seguinte recusa subir por causa de um processo que não
+         existe mais. Aqui se diz o que varrer depois de desligar. */
+      limpar  = campo(f, 'text',   'Limpar ao desligar', (sv.limpar || []).join(', '), null,
+                      'frontend/node_modules/.vite/lock');
+      limpar.title = 'Caminhos dentro da pasta do projeto, separados por vírgula.';
+
+      if (sv.antes && sv.antes.comando) {
+        /* O que precisa estar no ar antes da tela — no HUB, a API que o
+           vite consulta. Mostro, mas não deixo editar aqui: ele carrega
+           variáveis de ambiente com segredo de desenvolvimento dentro, e um
+           campo de texto nesta tela seria o jeito mais fácil de vazá-las
+           sem querer. Quem mexe mexe no arquivo. */
+        novo('p', 'form-nota', null, f).textContent =
+          'Sobe antes: ' + sv.antes.comando + ' ' + (sv.antes.args || []).join(' ') +
+          (sv.antes.porta ? ' (porta ' + sv.antes.porta + ')' : '') +
+          (sv.antes.env ? ' · ' + Object.keys(sv.antes.env).length +
+                          ' variáveis de ambiente, só no arquivo' : '');
+      }
+
+      novo('h5', 'form-secao', null, f).textContent = 'Depois que um agente mexe';
+      verif = campo(f, 'text', 'Verificar com',
+                    editando.verificar
+                      ? [editando.verificar.comando].concat(editando.verificar.args || []).join(' ')
+                      : '',
+                    null, 'npm --prefix frontend run check');
+      verif.title = 'Quem roda é o escritório, não o agente. Ele só recebe a saída.';
+
+      enquadrar = campo(f, 'select', 'Mostrar a tela',
+                        editando.embutir === 'espelho' ? 'espelho'
+                        : editando.embutir === false ? 'fora' : 'dentro',
+                        ['dentro', 'espelho', 'fora']);
+    }
+
     var recado = novo('p', 'aviso-sistema', null, f);
     recado.hidden = true;
 
@@ -2983,13 +3106,33 @@
       recado.hidden = true;
 
       if (editando) {
+        /* Três gravações, em fila: a ficha, o serviço e a verificação. Em
+           fila e não em paralelo porque todas escrevem o mesmo arquivo, e
+           duas escritas ao mesmo tempo perdem uma. A primeira que recusar
+           interrompe o resto — melhor salvar nada do que salvar metade. */
         PROJETOS.editar(editando.id, { nome: nome.value, empresa: empresa.value, sobre: sobre.value })
           .then(function (r) {
+            if (!r || !r.ok) throw new Error((r && r.motivo) || 'não consegui salvar');
+            return PROJETOS.definirServico(editando.id, {
+              comando: comando.value, args: args.value, cwd: cwd.value,
+              porta: porta.value, abre: abre.value, limpar: limpar.value
+            });
+          })
+          .then(function (r) {
+            if (!r || !r.ok) throw new Error((r && r.motivo) || 'não consegui salvar o serviço');
+            return PROJETOS.definirVerificacao(editando.id, verif.value);
+          })
+          .then(function (r) {
+            if (!r || !r.ok) throw new Error((r && r.motivo) || 'não consegui salvar a verificação');
+            return PROJETOS.embutir(editando.id, enquadrar.value);
+          })
+          .then(function () {
             salvar.disabled = false;
-            if (!r || !r.ok) { dizer((r && r.motivo) || 'não consegui salvar'); return; }
             f.remove();
-            PROJETOS.atualizar().then(function () { if (depois) depois(); else pintarProjetos(); });
-          });
+            return Promise.all([PROJETOS.atualizar(), SISTEMAS.atualizar()]);
+          })
+          .then(function () { if (depois) depois(); else pintarProjetos(); })
+          .catch(function (e) { salvar.disabled = false; dizer(e.message); });
         return;
       }
 
@@ -3305,9 +3448,12 @@
   setInterval(function () { if (SISTEMAS.temApi()) SISTEMAS.atualizar(); }, 5000);
 
   /* Os projetos entram cedo porque a mesa precisa deles para montar o
-     seletor. Não ficam em sondagem: projeto não muda sozinho — muda quando
-     você cadastra um, e aí a própria tela que cadastrou manda atualizar. */
+     seletor. E voltam a ser perguntados junto com os sistemas: desde que a
+     tela passou a ser do projeto, é o projeto que diz o que está no ar — o
+     contador do topo e o selo do cartão leem daqui. O cadastro em si quase
+     nunca muda; o que muda é o estado, e esse muda sozinho. */
   PROJETOS.atualizar();
+  setInterval(function () { if (PROJETOS.temApi()) PROJETOS.atualizar(); }, 5000);
 
   /* ------------------------------------------------------------- o sino */
   var botaoSino = document.getElementById('sino');
@@ -3352,9 +3498,16 @@
       return;
     }
 
+    /* Conto TELAS no ar, não agentes. A tela passou a ser do projeto: vinte
+       e cinco agentes do HUB apontam para o mesmo vite, e somar por agente
+       dizia "25 no ar" com um único serviço de pé. Conto por projeto, e os
+       sistemas web — que não são de projeto nenhum — uma vez cada. */
     var noAr = 0;
+    PROJETOS.todos().forEach(function (x) {
+      if (x.estado === 'no ar') noAr++;
+    });
     SISTEMAS.todos().forEach(function (s) {
-      if (s.estado === 'no ar' || s.estado === 'web') noAr++;
+      if (s.estado === 'web') noAr++;
     });
     porNumero('c-sistemas', noAr);
 
