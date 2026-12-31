@@ -736,7 +736,7 @@
       .addEventListener('click', function () { abrirMesa(chave, cor); });
   }
 
-  function abrirMesa(chave, cor, rascunho) {
+  function abrirMesa(chave, cor, rascunho, projetoPedido) {
     var ag = AGENTES[chave];
     if (!ag) return;
     fecharSino(); fecharReuniao();
@@ -754,6 +754,28 @@
     var topo = novo('div', 'mesao-topo', null, no);
     novo('div', 'ponto', { background: cor || '#2E6E64' }, topo);
     novo('strong', null, null, topo).textContent = ag.nome;
+
+    /* Em que projeto esta mesa está. Era texto; virou escolha, e é a peça
+       que dá sentido a ter mais de um projeto: o mesmo agente atende todos,
+       e cada par agente-projeto tem conversa e sessão próprias. Trocar aqui
+       não mistura nada — abre outra mesa, do mesmo agente, noutro trabalho. */
+    var escolhaProj = novo('select', 'mesao-projeto', null, topo);
+    escolhaProj.setAttribute('aria-label', 'Projeto desta mesa');
+    var projAtual = null;
+    (function () {
+      var todos = PROJETOS.todos();
+      if (!todos.length) { escolhaProj.hidden = true; return; }
+      var padrao = (projetoPedido && PROJETOS.de(projetoPedido) ? projetoPedido : null) ||
+                   ((PROJETOS.doAgente(chave) || {}).id) || todos[0].id;
+      todos.forEach(function (p) {
+        var o = novo('option', null, null, escolhaProj);
+        o.value = p.id;
+        o.textContent = p.nome + (p.empresa ? ' · ' + p.empresa : '');
+      });
+      escolhaProj.value = padrao;
+      projAtual = escolhaProj.value || padrao;
+    })();
+
     var onde2 = novo('span', 'endereco', null, topo);
     var acoesTopo = novo('div', 'monitorao-acoes', null, topo);
     var verTela = botao(acoesTopo, 'Ver a tela', 'acao fraca');
@@ -932,7 +954,13 @@
       campo.disabled = pensando;
       parar.hidden = !pensando;
       limpar.disabled = pensando;
-      onde2.textContent = (d.projeto ? d.projeto + ' · ' : '') + (d.pasta || '');
+      /* Só a pasta: o nome do projeto já está no seletor ao lado, e dizer
+         duas vezes a mesma coisa come a largura do topo. */
+      onde2.textContent = d.pasta || '';
+      /* O topo é estreito e o caminho é longo: na tela ele vira
+         "C:/Users/…". O título devolve o caminho inteiro a quem passar o
+         mouse, que é o jeito de conferir em que pasta a mesa está. */
+      onde2.title = d.pasta || '';
       no.dataset.estado = d.estado;
       // só faz sentido oferecer a saída quando ele acabou de propor em planejar
       var ultima = mesaAberta.ultimaDeAgente;
@@ -944,7 +972,7 @@
     }
 
     function olhar() {
-      MESA.estado(chave, mesaAberta && mesaAberta.vistas).then(function (d) {
+      MESA.estado(chave, mesaAberta && mesaAberta.vistas, projAtual).then(function (d) {
         if (!mesaAberta || mesaAberta.chave !== chave) return;
         /* Com o servidor fora, a mesa continuava com cara de viva: dava
            para escrever e apertar Enviar, e só então vinha o erro. Dizer
@@ -970,6 +998,7 @@
         texto: texto,
         modo: modo.value,
         dificil: dificil.checked,
+        projeto: projAtual,
         agente: { nome: ag.nome, faz: ag.faz, nivel: ag.nivel,
                   classe: ag.classe, skills: ag.skills, sala: salaDe(chave) }
       }).then(function (r) {
@@ -989,7 +1018,7 @@
       if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); pe.requestSubmit(); }
     });
 
-    parar.addEventListener('click', function () { MESA.parar(chave); });
+    parar.addEventListener('click', function () { MESA.parar(chave, projAtual); });
     /* Apagar e não dizer nada é, numa conversa vazia, idêntico a não
        funcionar: foi exatamente assim que isto apareceu aqui. A nota some
        sozinha depois de oito segundos. */
@@ -1004,7 +1033,7 @@
 
     limpar.addEventListener('click', function () {
       limpar.disabled = true;
-      MESA.limpar(chave).then(function () {
+      MESA.limpar(chave, projAtual).then(function () {
         fita.innerHTML = '';
         mesaAberta.vistas = 0;
         nota('Conversa esquecida. O próximo pedido começa do zero, sem nada do que foi dito antes.');
@@ -1022,6 +1051,28 @@
       dizerModo();
       mesaAberta.modoPosto = true;
     }
+
+    /* Trocar o projeto é trocar de mesa, não continuar a mesma noutro
+       lugar. Por isso limpo a fita e zero as linhas vistas antes de olhar
+       de novo: o que está na tela é a conversa do projeto anterior, e
+       deixá-la ali por meio segundo faria parecer que o agente lembra de
+       um trabalho que ele nunca viu.
+
+       O relógio é cancelado para a sondagem em voo não escrever as linhas
+       velhas por cima das novas quando ela voltar. */
+    escolhaProj.addEventListener('change', function () {
+      projAtual = escolhaProj.value;
+      if (mesaAberta) {
+        clearTimeout(mesaAberta.relogio);
+        mesaAberta.vistas = 0;
+        mesaAberta.ultimaDeAgente = null;
+        mesaAberta.modoPosto = false;
+      }
+      fita.innerHTML = '';
+      onde2.textContent = '';
+      olhar();
+      campo.focus();
+    });
 
     document.addEventListener('keydown', aoTeclarNaMesa);
     olhar();
@@ -1267,6 +1318,38 @@
     dificil.type = 'checkbox';
     novo('span', null, null, dificilRot).textContent = 'tarefa difícil';
 
+    /* Em que projeto a sala inteira vai trabalhar. Sem esta escolha o
+       recado caía no projeto padrão de cada um — que é o certo quando só
+       há um projeto e vira armadilha quando há três: você pediria um
+       ajuste no portal do cliente e quatro agentes mexeriam no HUB. */
+    var projRecado = null;
+    var escolhaProj = novo('select', 'mesao-projeto', null, baixo);
+    escolhaProj.setAttribute('aria-label', 'Projeto deste recado');
+    (function () {
+      var todos = PROJETOS.todos();
+      if (!todos.length) { escolhaProj.hidden = true; return; }
+      todos.forEach(function (x) {
+        var o = novo('option', null, null, escolhaProj);
+        o.value = x.id;
+        o.textContent = x.nome + (x.empresa ? ' · ' + x.empresa : '');
+      });
+      /* O projeto que a maior parte da sala já opera: é a aposta menos
+         surpreendente, e quem quiser outro troca antes de mandar. */
+      var conta = {}, melhor = null;
+      chaves.forEach(function (k) {
+        var x = PROJETOS.doAgente(k);
+        if (!x) return;
+        conta[x.id] = (conta[x.id] || 0) + 1;
+        if (!melhor || conta[x.id] > conta[melhor]) melhor = x.id;
+      });
+      escolhaProj.value = melhor || todos[0].id;
+      projRecado = escolhaProj.value;
+    })();
+    escolhaProj.addEventListener('change', function () {
+      projRecado = escolhaProj.value;
+      pintar();
+    });
+
     var ditar = botao(baixo, 'Ditar', 'acao ditado');
     ditar.hidden = !VOZ.disponivel();
     ditar.title = 'Fala e escreve no campo. Você revisa antes de enviar.';
@@ -1289,7 +1372,11 @@
         novo('span', 'luz', null, li).dataset.estado = e === 'pensando' ? 'subindo' : 'desligado';
         novo('strong', null, null, li).textContent = ag.nome;
         novo('span', 'apr-chip', null, li).textContent = 'classe ' + ag.classe;
-        novo('span', 'recado-projeto', null, li).textContent = projetoDe(k);
+        /* O projeto escolhido vale para todos: a linha diz o mesmo nome em
+           todas as pessoas, de propósito — é o recado que tem projeto, não
+           cada agente. */
+        novo('span', 'recado-projeto', null, li).textContent =
+          (PROJETOS.de(projRecado) || {}).nome || projetoDe(k);
         novo('span', 'recado-estado', null, li).textContent =
           e === 'pensando' ? 'trabalhando…'
           : e === 'pronto' ? 'entregou'
@@ -1297,8 +1384,9 @@
           : 'esperando o recado';
         botao(li, 'Abrir a mesa', 'acao fraca').addEventListener('click', function () {
           var cor = sala.cor;
+          var qual = projRecado;
           fecharRecado();
-          abrirMesa(k, cor);
+          abrirMesa(k, cor, null, qual);   // na mesa do projeto que recebeu o recado
         });
       });
     }
@@ -1337,6 +1425,7 @@
         recadoAberto.estados[k] = 'pensando';
         MESA.comandar(k, {
           texto: texto, modo: modo.value, dificil: dificil.checked,
+          projeto: projRecado,
           agente: { nome: ag.nome, faz: ag.faz, nivel: ag.nivel,
                     classe: ag.classe, skills: ag.skills, sala: sala.nome }
         }).then(function (r) {
@@ -2724,59 +2813,216 @@
   }
 
   /* ------------------------------------------------------- Projetos --- */
-  /* O registro tem uma entrada por agente, todas apontando para a mesma
-     pasta. Listar as 26 seria listar o mesmo projeto 25 vezes. Agrupo
-     pela pasta: um projeto, e quem trabalha nele. */
+  /* Antes esta aba não lia projeto nenhum: ela agrupava as 26 entradas do
+     registro de sistemas pelo caminho da pasta e chamava cada grupo de
+     projeto. Por isso o nome era o da pasta ("HUB-2.0"), não havia empresa,
+     e não dava para cadastrar o segundo.
+
+     Agora o projeto existe por si, em data/projetos.json. A aba só desenha
+     o que está lá, agrupado por empresa — e a casa, que é o próprio
+     escritório, fica por último porque não é trabalho de cliente. */
 
   function pintarProjetos() {
     var p = abas.projetos.pane;
     p.textContent = '';
     var cab = novo('div', 'pane-cab', null, p);
     novo('h3', null, null, cab).textContent = 'Projetos';
+    var conta = novo('span', null, null, cab);
 
-    if (!SISTEMAS.temApi()) {
+    if (!PROJETOS.temApi()) {
       novo('p', 'pane-vazio', null, p).textContent =
         'Os projetos só aparecem com o escritório no ar — é o servidor que ' +
         'conhece as pastas e sabe o que está rodando.';
       return;
     }
 
-    var porPasta = {};
-    SISTEMAS.todos().forEach(function (s) {
-      var k = s.pasta || s.id;
-      if (!porPasta[k]) porPasta[k] = { pasta: k, itens: [], noAr: 0 };
-      porPasta[k].itens.push(s);
-      if (s.estado === 'no ar' || s.estado === 'web') porPasta[k].noAr++;
+    var ondeForm = novo('div', null, null, p);
+    var bNovo = botao(cab, 'Novo projeto', 'acao fraca');
+    bNovo.addEventListener('click', function () {
+      formularioProjeto(ondeForm);
     });
 
-    var pastas = Object.keys(porPasta);
-    novo('span', null, null, cab).textContent =
-      pastas.length + (pastas.length === 1 ? ' projeto' : ' projetos');
+    var corpo = novo('div', null, null, p);
 
-    pastas.forEach(function (k) {
-      var g = porPasta[k];
-      var cartao = novo('div', 'proj', null, p);
-      var nome = k.split('/').pop() || k;
-      novo('strong', 'proj-nome', null, cartao).textContent = nome;
-      novo('div', 'proj-pasta', null, cartao).textContent = k;
+    function desenhar() {
+      corpo.textContent = '';
+      var grupos = PROJETOS.porEmpresa();
+      var todos = PROJETOS.todos();
+      var empresas = {};
+      todos.forEach(function (x) { if (x.empresa) empresas[x.empresa] = 1; });
+      conta.textContent = todos.length + (todos.length === 1 ? ' projeto' : ' projetos') +
+        (Object.keys(empresas).length
+          ? ' · ' + Object.keys(empresas).length +
+            (Object.keys(empresas).length === 1 ? ' empresa' : ' empresas')
+          : '');
 
-      var quem = g.itens.map(function (s) { return s.id; })
-        .filter(function (id) { return AGENTES[id]; });
-      novo('div', 'proj-quem', null, cartao).textContent = quem.length
-        ? quem.length + (quem.length === 1 ? ' agente trabalha aqui' : ' agentes trabalham aqui')
-        : 'sem agente apontado';
+      if (!todos.length) {
+        novo('p', 'pane-vazio', null, corpo).textContent =
+          'Nenhum projeto cadastrado. Use "Novo projeto" para apontar uma ' +
+          'pasta — ou para criar uma do zero.';
+        return;
+      }
 
-      var vivos = g.itens.filter(function (s) { return s.porta; });
-      if (vivos.length) {
-        var linha = novo('div', 'proj-estado', null, cartao);
-        novo('span', 'proj-bolinha' + (g.noAr ? ' acesa' : ''), null, linha);
-        novo('span', null, null, linha).textContent = g.noAr
-          ? 'no ar' : 'parado';
-        var um = vivos[0];
-        var abrir = botao(linha, g.noAr ? 'Ver a tela' : 'Subir', 'acao fraca');
-        abrir.addEventListener('click', function () {
-          abrir.disabled = true;
-          abrirSistema(um, true);
+      grupos.forEach(function (g) {
+        novo('h4', 'proj-empresa', null, corpo).textContent = g.titulo;
+        g.itens.forEach(function (x) { cartaoProjeto(corpo, x, desenhar); });
+      });
+
+      /* Quantas entregas de cada projeto esperam você. Vem da fila, numa
+         chamada só, depois que os cartões já estão na tela: é informação
+         boa de ter, mas não vale segurar o desenho até ela chegar. */
+      APROVACOES.listar({ estado: 'pendente' }).then(function (d) {
+        if (!d || !d.ok) return;
+        var porProjeto = {};
+        (d.entregas || []).forEach(function (e) {
+          if (e.projeto) porProjeto[e.projeto] = (porProjeto[e.projeto] || 0) + 1;
+        });
+        Object.keys(porProjeto).forEach(function (id) {
+          var alvo = corpo.querySelector('[data-fila="' + id + '"]');
+          if (alvo) alvo.textContent = porProjeto[id] + ' esperando aval';
+        });
+      });
+    }
+
+    desenhar();
+  }
+
+  function cartaoProjeto(onde, x, redesenhar) {
+    var cartao = novo('div', 'proj', null, onde);
+
+    var topo = novo('div', 'proj-topo', null, cartao);
+    novo('strong', 'proj-nome', null, topo).textContent = x.nome;
+    var selo = novo('span', 'proj-selo', null, topo);
+    if (!x.existe) {
+      selo.textContent = 'pasta sumiu';
+      selo.className = 'proj-selo ruim';
+    } else if (x.porta) {
+      var s = SISTEMAS.todos().filter(function (y) {
+        return (y.pasta || '') === x.pasta && (y.estado === 'no ar' || y.estado === 'web');
+      });
+      selo.textContent = s.length ? 'no ar' : 'parado';
+      if (s.length) selo.className = 'proj-selo aceso';
+    } else {
+      selo.remove();
+    }
+
+    novo('div', 'proj-pasta', null, cartao).textContent = x.pasta;
+    if (x.sobre) novo('div', 'proj-sobre', null, cartao).textContent = x.sobre;
+
+    var linha = novo('div', 'proj-estado', null, cartao);
+    novo('span', null, null, linha).textContent = (x.quem || []).length
+      ? x.quem.length + (x.quem.length === 1 ? ' agente aponta pra cá' : ' agentes apontam pra cá')
+      : 'nenhum agente aponta pra cá';
+    /* Todo agente atende todo projeto: o time é da casa. O número acima é
+       quem tem a PASTA cadastrada no registro de sistemas — é o que diz
+       onde a mesa abre por padrão, não quem pode trabalhar ali. */
+    var fila = novo('span', 'proj-fila', null, linha);
+    fila.dataset.fila = x.id;
+
+    var acoes = novo('div', 'proj-acoes', null, cartao);
+    if (x.porta && x.existe) {
+      var um = SISTEMAS.todos().filter(function (y) { return (y.pasta || '') === x.pasta && y.porta; })[0];
+      if (um) {
+        var ver = botao(acoes, um.estado === 'no ar' ? 'Ver a tela' : 'Subir', 'acao fraca');
+        ver.addEventListener('click', function () { ver.disabled = true; abrirSistema(um, true); });
+      }
+    }
+    botao(acoes, 'Editar', 'acao fraca').addEventListener('click', function () {
+      formularioProjeto(cartao, x, redesenhar);
+    });
+    if (!x.casa) {
+      var tirar = botao(acoes, 'Tirar da lista', 'acao fraca');
+      tirar.title = 'Some da lista do escritório. A PASTA não é apagada.';
+      tirar.addEventListener('click', function () {
+        if (!confirm('Tirar "' + x.nome + '" da lista do escritório?\n\n' +
+                     'A pasta ' + x.pasta + ' NÃO é apagada — fica onde está, ' +
+                     'com tudo dentro. Só o cadastro some.')) return;
+        tirar.disabled = true;
+        PROJETOS.remover(x.id).then(function (r) {
+          if (!r || !r.ok) { tirar.disabled = false; alert((r && r.motivo) || 'não deu'); return; }
+          PROJETOS.atualizar().then(redesenhar);
+        });
+      });
+    }
+  }
+
+  /** O cadastro. Em dois tempos quando a pasta não existe: o escritório
+      pergunta antes de criar, porque criar pasta na máquina de alguém sem
+      avisar é o tipo de coisa que se descobre tarde. */
+  function formularioProjeto(onde, editando, depois) {
+    var antigo = onde.querySelector('.form-projeto');
+    if (antigo) { antigo.remove(); return; }
+
+    var f = novo('form', 'form-projeto', null, onde);
+    if (onde.firstChild && !editando) onde.insertBefore(f, onde.firstChild);
+
+    var nome    = campo(f, 'text', 'Nome', editando ? editando.nome : '', null, 'Portal do contador');
+    var empresa = campo(f, 'text', 'Empresa', editando ? editando.empresa : '', null, 'GFI');
+    var pasta   = campo(f, 'text', 'Pasta', editando ? editando.pasta : '', null, 'C:/Users/bruno/portal-contador');
+    var sobre   = campo(f, 'text', 'Sobre', editando ? editando.sobre : '', null, 'uma linha sobre o projeto');
+    if (editando) {
+      pasta.disabled = true;
+      pasta.title = 'A pasta é a identidade do projeto. Para mudá-la, cadastre outro.';
+    }
+
+    var recado = novo('p', 'aviso-sistema', null, f);
+    recado.hidden = true;
+
+    var acoes = novo('div', 'acoes', null, f);
+    var salvar = botao(acoes, editando ? 'Salvar' : 'Cadastrar', 'acao principal');
+    salvar.type = 'submit';
+    botao(acoes, 'Cancelar', 'acao fraca').addEventListener('click', function (ev) {
+      ev.preventDefault(); f.remove();
+    });
+
+    function dizer(texto) { recado.hidden = false; recado.textContent = texto; }
+
+    f.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      salvar.disabled = true;
+      recado.hidden = true;
+
+      if (editando) {
+        PROJETOS.editar(editando.id, { nome: nome.value, empresa: empresa.value, sobre: sobre.value })
+          .then(function (r) {
+            salvar.disabled = false;
+            if (!r || !r.ok) { dizer((r && r.motivo) || 'não consegui salvar'); return; }
+            f.remove();
+            PROJETOS.atualizar().then(function () { if (depois) depois(); else pintarProjetos(); });
+          });
+        return;
+      }
+
+      mandar(false);
+
+      function mandar(criarPasta) {
+        PROJETOS.criar({ nome: nome.value, empresa: empresa.value,
+                         pasta: pasta.value, sobre: sobre.value,
+                         criarPasta: !!criarPasta }).then(function (r) {
+          salvar.disabled = false;
+          if (r && r.ok) {
+            f.remove();
+            PROJETOS.atualizar().then(pintarProjetos);
+            return;
+          }
+          if (r && r.podeCriar) {
+            /* A pasta não existe. Ofereço criar, e digo exatamente o que
+               vai acontecer — inclusive o git init, que deixa rastro. */
+            dizer((r.motivo || '') + ' — quer que eu crie?');
+            var jaTem = f.querySelector('.proj-criar');
+            if (!jaTem) {
+              var b = botao(acoes, 'Criar a pasta e cadastrar', 'acao');
+              b.className += ' proj-criar';
+              b.addEventListener('click', function (e2) {
+                e2.preventDefault();
+                b.remove();
+                salvar.disabled = true;
+                mandar(true);
+              });
+            }
+            return;
+          }
+          dizer((r && r.motivo) || 'não consegui cadastrar');
         });
       }
     });
@@ -3057,6 +3303,11 @@
   SISTEMAS.atualizar();
   // de 5 em 5 segundos, para o que caiu ou subiu por fora aparecer sozinho
   setInterval(function () { if (SISTEMAS.temApi()) SISTEMAS.atualizar(); }, 5000);
+
+  /* Os projetos entram cedo porque a mesa precisa deles para montar o
+     seletor. Não ficam em sondagem: projeto não muda sozinho — muda quando
+     você cadastra um, e aí a própria tela que cadastrou manda atualizar. */
+  PROJETOS.atualizar();
 
   /* ------------------------------------------------------------- o sino */
   var botaoSino = document.getElementById('sino');

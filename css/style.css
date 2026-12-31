@@ -1884,6 +1884,62 @@ body {
 .proj-bolinha.acesa { background: var(--marca); }
 .proj-estado .acao { margin-left: auto; }
 
+/* A empresa dona dos projetos abaixo. É cabeçalho de grupo, não título de
+   seção: fica pequeno e em maiúscula para separar sem competir com o nome
+   do projeto, que é o que a pessoa procura ao correr os olhos. */
+.proj-empresa {
+  margin: 14px 0 6px; font: 600 10.5px var(--titulo);
+  letter-spacing: .09em; text-transform: uppercase; color: var(--tinta-fraca);
+}
+.proj-empresa:first-child { margin-top: 2px; }
+
+.proj-topo { display: flex; align-items: baseline; gap: 8px; }
+.proj-topo .proj-nome { flex: 1 1 auto; min-width: 0;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.proj-selo {
+  flex: none; font: 400 10.5px var(--fonte); color: var(--tinta-fraca);
+  border: 1px solid var(--borda); border-radius: 999px; padding: 1px 8px;
+}
+.proj-selo.aceso { color: var(--marca); border-color: var(--marca); }
+.proj-selo.ruim  { color: #9A3B2E; border-color: #E3BDB4; }
+
+.proj-sobre {
+  font: 400 12px var(--fonte); color: var(--tinta-media); margin-bottom: 2px;
+}
+.proj-fila { margin-left: auto; color: var(--marca); }
+
+.proj-acoes { display: flex; gap: 6px; margin-top: 9px; flex-wrap: wrap; }
+
+/* ---------------------------------------- o cadastro de um projeto */
+.form-projeto {
+  border: 1px solid var(--borda); border-radius: 12px;
+  background: var(--sala); padding: 11px 12px; margin-bottom: 10px;
+}
+.form-projeto label { display: block; margin-bottom: 7px; }
+.form-projeto label span {
+  display: block; font: 600 10.5px var(--titulo); color: var(--tinta-media);
+  letter-spacing: .06em; text-transform: uppercase; margin-bottom: 3px;
+}
+.form-projeto input {
+  width: 100%; box-sizing: border-box;
+  font: 400 12.5px var(--fonte); color: var(--tinta);
+  border: 1px solid var(--borda); border-radius: 8px;
+  padding: 6px 8px; background: #FFFFFF;
+}
+.form-projeto input:disabled { background: var(--parede-escura); color: var(--tinta-fraca); }
+.form-projeto .acoes { display: flex; gap: 6px; margin-top: 4px; flex-wrap: wrap; }
+
+/* ------------------------------- o projeto desta mesa, no topo dela */
+/* Era texto: "HUB-2.0 · C:/...". Virou escolha, porque o mesmo agente
+   atende vários projetos e cada par agente-projeto tem conversa própria.
+   Largura limitada: o nome do agente e os botões do topo vêm primeiro. */
+.mesao-projeto {
+  flex: none; max-width: 210px;
+  font: 400 11.5px var(--fonte); color: var(--tinta-media);
+  border: 1px solid var(--borda); border-radius: 999px;
+  padding: 2px 8px; background: #FFFFFF;
+}
+
 /* ------------------------------------------------------- uma entrega */
 .entrega {
   padding: 8px 10px; margin-bottom: 6px;

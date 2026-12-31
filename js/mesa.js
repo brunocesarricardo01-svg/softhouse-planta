@@ -39,24 +39,33 @@ var MESA = (function () {
     });
   }
 
+  /* O projeto vai em todas as chamadas, porque a mesa é do agente NAQUELE
+     projeto. Sem ele o servidor cai no projeto padrão daquele agente — que
+     é o certo para quem nunca escolheu, e errado para quem acabou de
+     trocar. Vazio não quebra nada: só volta ao padrão. */
+  function comProjeto(url, projeto) {
+    return projeto ? url + (url.indexOf('?') < 0 ? '?' : '&') +
+                     'projeto=' + encodeURIComponent(projeto) : url;
+  }
+
   return {
-    /** o que há na mesa desse agente, a partir da linha `desde` */
-    estado: function (chave, desde) {
-      return pedir('api/agentes/' + chave + '/mesa?desde=' + (desde || 0));
+    /** o que há na mesa desse agente, naquele projeto, a partir de `desde` */
+    estado: function (chave, desde, projeto) {
+      return pedir(comProjeto('api/agentes/' + chave + '/mesa?desde=' + (desde || 0), projeto));
     },
 
-    /** manda o comando. dados: { texto, modo, dificil, agente } */
+    /** manda o comando. dados: { texto, modo, dificil, agente, projeto } */
     comandar: function (chave, dados) {
       return post('api/agentes/' + chave + '/mesa', dados);
     },
 
-    parar: function (chave) {
-      return post('api/agentes/' + chave + '/mesa/parar');
+    parar: function (chave, projeto) {
+      return post('api/agentes/' + chave + '/mesa/parar', { projeto: projeto });
     },
 
-    /** recomeça do zero: nova sessão, histórico limpo */
-    limpar: function (chave) {
-      return pedir('api/agentes/' + chave + '/mesa', { method: 'DELETE' });
+    /** recomeça do zero: nova sessão, histórico limpo — só naquele projeto */
+    limpar: function (chave, projeto) {
+      return pedir(comProjeto('api/agentes/' + chave + '/mesa', projeto), { method: 'DELETE' });
     }
   };
 })();
