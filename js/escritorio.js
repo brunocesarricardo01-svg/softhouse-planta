@@ -839,10 +839,9 @@
     modo.setAttribute('aria-label', 'O quanto o agente pode fazer');
 
     /* O teto do projeto some da lista em vez de ser recusado depois. Um
-       projeto que publica direto em produção — a Central de Lojas manda com
-       um clasp push, sem revisão — pode fechar a porta em "editar". Mostrar
-       "Rodar" e recusar na hora do envio seria deixar a pessoa escrever o
-       pedido inteiro para só então descobrir. */
+       projeto que publica direto em produção pode fechar a porta em
+       "editar". Mostrar "Rodar" e recusar só na hora do envio seria deixar
+       a pessoa escrever o pedido inteiro para então descobrir. */
     function montarModos() {
       var teto = (PROJETOS.de(escolhaProj.value) || {}).modoMax;
       var ordem = ['planejar', 'editar', 'rodar'];
@@ -1122,8 +1121,8 @@
        velhas por cima das novas quando ela voltar. */
     escolhaProj.addEventListener('change', function () {
       projAtual = escolhaProj.value;
-      /* Trocar de projeto pode trocar o teto: sair da Central de Lojas para
-         o HUB devolve "Rodar", e entrar nela tira. */
+      /* Trocar de projeto pode trocar o teto: sair de um projeto que só
+         vai até "editar" devolve o "Rodar", e entrar nele tira. */
       montarModos();
       dizerModo();
       if (mesaAberta) {
