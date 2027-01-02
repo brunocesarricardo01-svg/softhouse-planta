@@ -3085,18 +3085,26 @@
 
     var nome    = campo(f, 'text', 'Nome', editando ? editando.nome : '', null, 'Portal do contador');
     var empresa = campo(f, 'text', 'Empresa', editando ? editando.empresa : '', null, 'GFI');
-    var pasta   = campo(f, 'text', 'Pasta', editando ? editando.pasta : '', null, 'C:/Users/bruno/portal-contador');
+    var pasta   = campo(f, 'text', 'Pasta', editando ? editando.pasta : '', null, 'C:/Users/voce/meu-projeto');
     var sobre   = campo(f, 'text', 'Sobre', editando ? editando.sobre : '', null, 'uma linha sobre o projeto');
     if (editando) {
       pasta.disabled = true;
       pasta.title = 'A pasta é a identidade do projeto. Para mudá-la, cadastre outro.';
     }
 
-    /* O serviço só aparece em "Editar". Cadastrar projeto é dizer onde ele
-       mora; como subir a tela é uma segunda conversa, e nem todo projeto
-       tem tela. Pedir tudo de uma vez faria o cadastro parecer difícil. */
+    /* O COMANDO só aparece em "Editar" — subir uma tela aqui é uma segunda
+       conversa, e nem todo projeto sobe. Mas o ENDEREÇO entra já no cadastro:
+       para um web app do Apps Script, ou qualquer coisa que já está no ar,
+       ele é metade do que o projeto é. Pedir depois obrigava a cadastrar e
+       voltar em "Editar" só para colar o link. */
     var sv = (editando && editando.servico) || {};
     var comando, args, cwd, porta, abre, limpar, verif, enquadrar, jaRoda, teto, porQue;
+    if (!editando) {
+      jaRoda = campo(f, 'url', 'Já roda em', '', null,
+                     'https://script.google.com/macros/s/…/exec');
+      jaRoda.title = 'Opcional. O endereço de algo que já está no ar — um web app do ' +
+                     'Apps Script, um site hospedado. Em branco, o projeto é só a pasta.';
+    }
     if (editando) {
       novo('h5', 'form-secao', null, f).textContent = 'A tela';
       novo('p', 'form-nota', null, f).textContent =
@@ -3229,6 +3237,7 @@
       function mandar(criarPasta) {
         PROJETOS.criar({ nome: nome.value, empresa: empresa.value,
                          pasta: pasta.value, sobre: sobre.value,
+                         url: jaRoda ? jaRoda.value : '',
                          criarPasta: !!criarPasta }).then(function (r) {
           salvar.disabled = false;
           if (r && r.ok) {
